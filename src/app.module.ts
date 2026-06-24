@@ -2,15 +2,16 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { appConfig, mongodbConfig } from './configs';
+import { appConfig, mongodbConfig, redisConfig } from './configs';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Message, MessageSchema } from './infra/message.schema';
+import { RedisModule } from './redis/redis.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, mongodbConfig],
+      load: [appConfig, mongodbConfig, redisConfig],
     }),
     MongooseModule.forRootAsync({
       inject: [ConfigService],
@@ -35,6 +36,7 @@ import { Message, MessageSchema } from './infra/message.schema';
       },
     }),
     MongooseModule.forFeature([{ name: Message.name, schema: MessageSchema }]),
+    RedisModule,
   ],
   controllers: [AppController],
   providers: [AppService],

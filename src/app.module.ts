@@ -4,7 +4,7 @@ import { AppService } from './app.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { appConfig, mongodbConfig, redisConfig } from './configs';
 import { MongooseModule } from '@nestjs/mongoose';
-import { Message, MessageSchema } from './infra/message.schema';
+import { Message, MessageSchema } from './infra/mongoose';
 import { RedisModule } from './redis/redis.module';
 
 @Module({

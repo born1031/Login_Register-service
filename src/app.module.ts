@@ -6,6 +6,7 @@ import { appConfig, mongodbConfig, redisConfig } from './configs';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Message, MessageSchema } from './infra/mongoose';
 import { RedisModule } from './redis/redis.module';
+import { UserModule } from './user/user.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { RedisModule } from './redis/redis.module';
     }),
     MongooseModule.forFeature([{ name: Message.name, schema: MessageSchema }]),
     RedisModule,
+    UserModule,
   ],
   controllers: [AppController],
   providers: [AppService],

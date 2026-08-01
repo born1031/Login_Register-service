@@ -8,10 +8,9 @@ export type MongoDBConfig = {
 };
 
 export const mongodbConfig = registerAs('mongoDB', (): MongoDBConfig => {
-  const uri = process.env.MONGO_DB_URI;
-  const host = process.env.MONGO_DB_HOST || 'localhost';
-  const portRaw = process.env.MONGO_DB_PORT;
-  const port = portRaw ? Number.parseInt(portRaw, 10) : 27017;
+  const port = process.env.MONGO_DB_PORT
+    ? Number.parseInt(process.env.MONGO_DB_PORT.trim(), 10)
+    : 27017;
   const database = process.env.MONGO_DB_NAME?.trim();
 
   if (!database) {
@@ -23,8 +22,8 @@ export const mongodbConfig = registerAs('mongoDB', (): MongoDBConfig => {
   }
 
   return {
-    uri,
-    host,
+    uri: process.env.MONGO_DB_URI?.trim(),
+    host: process.env.MONGO_DB_HOST?.trim() || 'localhost',
     port,
     database,
   };

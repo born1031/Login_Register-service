@@ -3,7 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
 import { UserSchema } from '../infra/mongoose/user.schema';
-import { User } from './entities/user.entity';
+import { User } from './entities';
 
 @Module({
   imports: [
@@ -11,5 +11,6 @@ import { User } from './entities/user.entity';
   ],
   controllers: [UserController],
   providers: [UserService],
+  exports: [UserService],
 })
 export class UserModule {}

@@ -5,9 +5,8 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { User } from './entities/user.entity';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
+import { User } from './entities';
+import { CreateUserDto, FindUserDto, UpdateUserDto } from './dto';
 import { AppException } from '../common/exceptions/app.exception';
 
 @Injectable()
@@ -36,7 +35,7 @@ export class UserService {
   /**
    * Find all users who are active (email or phone verified)
    */
-  async findAll(): Promise<User[]> {
+  async findAllActive(): Promise<User[]> {
     return await this.userModel
       .find({
         $or: [
@@ -48,9 +47,28 @@ export class UserService {
   }
 
   /**
+   * Find one user by user info by optional conditions.
+   */
+  async find(userInfo: FindUserDto): Promise<User | null> {
+    const { thirdPartyRawData, ...otherInfo } = userInfo;
+    const query: Record<string, unknown> = { ...otherInfo };
+
+    if (thirdPartyRawData) {
+      query.thirdPartyRawData = { $elemMatch: thirdPartyRawData };
+    }
+
+    const user = await this.userModel
+      .findOne(query)
+      .exec()
+      .then((user) => user?.toJSON());
+
+    return user || null;
+  }
+
+  /**
    * Find one user by userId who is active (email or phone verified)
    */
-  async findOne(userId: string): Promise<User> {
+  async findOneActiveByUserId(userId: string): Promise<User | null> {
     const user = await this.userModel
       .findOne({
         userId,
@@ -62,15 +80,7 @@ export class UserService {
       .exec()
       .then((user) => user?.toJSON());
 
-    if (!user) {
-      throw AppException.notFound(
-        `User with userId ${userId} not found`,
-        'USER_NOT_FOUND',
-        'UserService.findOne',
-      );
-    }
-
-    return user;
+    return user || null;
   }
 
   /**

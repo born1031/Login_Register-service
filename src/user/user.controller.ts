@@ -4,34 +4,20 @@ import {
   Body,
   Patch,
   Delete,
-  Post,
   Param,
+  NotFoundException,
 } from '@nestjs/common';
 import { UserService } from './user.service';
-import { UpdateUserDto } from './dto/update-user.dto';
-import { User } from './entities/user.entity';
-import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto';
+import { User } from './entities';
 
 @Controller('user')
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
-  @Post()
-  async create(
-    @Body() createUserDto: CreateUserDto,
-  ): Promise<{ code: number; message: string; data?: User }> {
-    const user = await this.userService.create(createUserDto);
-
-    return {
-      code: 201,
-      message: 'User created successfully',
-      data: user,
-    };
-  }
-
   @Get('all')
   async findAll(): Promise<{ code: number; message: string; data?: User[] }> {
-    const users = await this.userService.findAll();
+    const users = await this.userService.findAllActive();
 
     return {
       code: 200,
@@ -41,10 +27,14 @@ export class UserController {
   }
 
   @Get(':id')
-  async findOne(
+  async findOneByUserId(
     @Param('id') id: string,
   ): Promise<{ code: number; message: string; data?: User }> {
-    const user = await this.userService.findOne(id);
+    const user = await this.userService.findOneActiveByUserId(id);
+
+    if (!user) {
+      throw new NotFoundException(`User with userId ${id} not found`);
+    }
 
     return {
       code: 200,

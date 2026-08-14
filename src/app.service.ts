@@ -5,7 +5,6 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Message } from './infra/mongoose';
 import { RedisService } from './redis/redis.service';
-import Redis from 'ioredis/built/Redis';
 
 @Injectable()
 export class AppService {
@@ -18,8 +17,7 @@ export class AppService {
   ) {}
 
   getHello(): string {
-    const redisClient: Redis = this.redisService.getClient();
-    void redisClient.set('hello', 'world', 'EX', 10);
+    void this.redisService.set('hello', 'world', 10);
 
     return `Hello World! this server is running at port ${this.config.port}`;
   }

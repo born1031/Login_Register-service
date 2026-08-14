@@ -1,12 +1,6 @@
-import {
-  IsEmail,
-  IsOptional,
-  IsPhoneNumber,
-  IsString,
-  IsStrongPassword,
-  MaxLength,
-} from 'class-validator';
-import { ThirdPartyRawData } from '../entities/third-party-raw-data.entity';
+import { IsEmail, IsPhoneNumber, IsString, IsOptional } from 'class-validator';
+import { ThirdPartyRawData } from '../entities';
+import { IsOptionalPassword } from '../../common/validators/password.decorator';
 
 export class CreateUserDto {
   /**
@@ -20,22 +14,7 @@ export class CreateUserDto {
    * User password
    * @example "S3cur3!Passw0rd"
    */
-  @IsOptional()
-  @IsString({ message: 'Password must be a string' })
-  @MaxLength(128, { message: 'Password must be at most 128 characters long' })
-  @IsStrongPassword(
-    {
-      minLength: 12,
-      minLowercase: 1,
-      minUppercase: 1,
-      minNumbers: 1,
-      minSymbols: 1,
-    },
-    {
-      message:
-        'Password must be at least 12 characters and include uppercase, lowercase, number, and symbol',
-    },
-  )
+  @IsOptionalPassword()
   password?: string;
 
   /**

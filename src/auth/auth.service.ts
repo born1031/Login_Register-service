@@ -4,15 +4,18 @@ import crypto from 'crypto';
 import { RedisService } from '../redis/redis.service';
 import { User } from '../user/entities';
 import { UserValidatorDto } from './dto/validator.dto';
+import { SignUpDto } from './dto/signup.dto';
 import { CookieOptions, Response } from 'express';
 import {
   OAUTH_COOKIE_STATE_KEY,
   OAUTH_COOKIE_CODE_VERIFIER_KEY,
 } from './auth.controller';
+import { CryptoService } from '../crypto/crypto.service';
 
 @Injectable()
 export class AuthService {
   constructor(
+    private readonly cryptoService: CryptoService,
     private readonly userService: UserService,
     private readonly redisService: RedisService,
   ) {}
@@ -67,6 +70,29 @@ export class AuthService {
   }
 
   async validateUser(userInfo: UserValidatorDto): Promise<User | null> {
-    return await this.userService.find(userInfo);
+    const { password, ...rest } = userInfo;
+
+    if (!password) {
+      return await this.userService.find(userInfo);
+    }
+
+    const user = await this.userService.find(rest);
+    const isPasswordValid = await this.cryptoService.verifyPassword(
+      user?.password ?? '',
+      password,
+    );
+
+    if (isPasswordValid) {
+      return user;
+    }
+
+    return null;
+  }
+
+  async signUp(userInfo: SignUpDto): Promise<User> {
+    const { password, ...rest } = userInfo;
+    const hashedPassword = await this.cryptoService.hashPassword(password);
+
+    return await this.userService.create({ ...rest, password: hashedPassword });
   }
 }

@@ -12,7 +12,6 @@ import {
 import passport from 'passport';
 import type { OAuthCallbackUserInfo } from '../interfaces';
 import { User } from '../user/entities';
-import { UserService } from '../user/user.service';
 import { AuthService } from './auth.service';
 import type { CookieOptions, NextFunction, Request, Response } from 'express';
 
@@ -26,10 +25,7 @@ export const OAUTH_COOKIE_CODE_VERIFIER_KEY = 'code_verifier';
 
 @Controller('auth')
 export class AuthController {
-  constructor(
-    private readonly userService: UserService,
-    private readonly authService: AuthService,
-  ) {}
+  constructor(private readonly authService: AuthService) {}
 
   private runPassportRedirect(
     strategy: string,
@@ -87,12 +83,15 @@ export class AuthController {
   async create(
     @Body() signUpDto: SignUpDto,
   ): Promise<{ code: number; message: string; data?: User }> {
-    const user = await this.userService.create(signUpDto);
+    const user = await this.authService.signUp(signUpDto);
+
+    if (user) {
+      // TODO: send verification email to user's email address.
+    }
 
     return {
       code: 201,
-      message: 'User created successfully',
-      data: user,
+      message: 'User created successfully, please verify your email address.',
     };
   }
 

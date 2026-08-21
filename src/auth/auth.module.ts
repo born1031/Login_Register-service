@@ -4,9 +4,10 @@ import { UserModule } from '../user/user.module';
 import { AuthService } from './auth.service';
 import { RedisModule } from '../redis/redis.module';
 import { LocalStrategy } from './strategies';
+import { CryptoModule } from '../crypto/crypto.module';
 
 @Module({
-  imports: [UserModule, RedisModule],
+  imports: [UserModule, RedisModule, CryptoModule],
   controllers: [AuthController],
   providers: [AuthService, LocalStrategy],
 })

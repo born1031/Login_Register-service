@@ -2,18 +2,19 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { appConfig, mongodbConfig, redisConfig } from './configs';
+import { appConfig, mongodbConfig, redisConfig, argon2Config } from './configs';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Message, MessageSchema } from './infra/mongoose';
 import { RedisModule } from './redis/redis.module';
 import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
+import { CryptoModule } from './crypto/crypto.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, mongodbConfig, redisConfig],
+      load: [appConfig, mongodbConfig, redisConfig, argon2Config],
     }),
     MongooseModule.forRootAsync({
       inject: [ConfigService],
@@ -41,6 +42,7 @@ import { AuthModule } from './auth/auth.module';
     RedisModule,
     UserModule,
     AuthModule,
+    CryptoModule,
   ],
   controllers: [AppController],
   providers: [AppService],

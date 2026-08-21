@@ -35,7 +35,7 @@ async function bootstrap() {
   // Parse cookies from incoming requests globally
   app.use(cookieParser());
 
-  // TODO: add tate limit for all API requests.
+  // TODO: add rate limit for all API requests.
 
   await app.listen(process.env.PORT ?? 3000);
 

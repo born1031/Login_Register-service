@@ -14,8 +14,6 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(email: string, password: string): Promise<any> {
-    // Implement your user validation logic here
-    // For example, you can use the UserService to find the user by email and verify the password
     const user = await this.authService.validateUser({ email, password });
 
     if (!user) {

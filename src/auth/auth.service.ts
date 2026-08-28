@@ -73,10 +73,14 @@ export class AuthService {
     const { password, ...rest } = userInfo;
 
     if (!password) {
-      return await this.userService.find(userInfo);
+      return await this.userService
+        .find(userInfo, 1, 0)
+        .then((users) => users[0] ?? null);
     }
 
-    const user = await this.userService.find(rest);
+    const user = await this.userService
+      .find(rest, 1, 0)
+      .then((users) => users[0] ?? null);
     const isPasswordValid = await this.cryptoService.verifyPassword(
       user?.password ?? '',
       password,

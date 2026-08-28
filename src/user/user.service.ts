@@ -35,52 +35,47 @@ export class UserService {
   /**
    * Find all users who are active (email or phone verified)
    */
-  async findAllActive(): Promise<User[]> {
-    return await this.userModel
-      .find({
-        $or: [
-          { email: { $ne: null }, isEmailVerified: true },
-          { phone: { $ne: null }, isPhoneVerified: true },
-        ],
-      })
-      .exec();
+  async findAll(limit: number = 50, skip: number = 0): Promise<User[]> {
+    if (limit <= 0 || skip < 0) {
+      limit = 50;
+      skip = 0;
+    }
+
+    return await this.userModel.find().limit(limit).skip(skip).exec();
   }
 
   /**
    * Find one user by user info by optional conditions.
    */
-  async find(userInfo: FindUserDto): Promise<User | null> {
+  async find(
+    userInfo: FindUserDto,
+    limit: number = 50,
+    skip: number = 0,
+  ): Promise<User[]> {
+    if (limit <= 0 || skip < 0) {
+      limit = 50;
+      skip = 0;
+    }
+
     const { thirdPartyRawData, ...otherInfo } = userInfo;
-    const query: Record<string, unknown> = { ...otherInfo };
+    const query: Record<string, unknown> = {
+      ...Object.fromEntries(
+        Object.entries(otherInfo).filter(([, v]) => v !== undefined),
+      ),
+    };
 
     if (thirdPartyRawData) {
       query.thirdPartyRawData = { $elemMatch: thirdPartyRawData };
     }
 
-    const user = await this.userModel
-      .findOne(query)
+    const users = await this.userModel
+      .find(query)
+      .limit(limit)
+      .skip(skip)
       .exec()
-      .then((user) => user?.toJSON());
+      .then((users) => users.map((user) => user.toJSON()));
 
-    return user || null;
-  }
-
-  /**
-   * Find one user by userId who is active (email or phone verified)
-   */
-  async findOneActiveByUserId(userId: string): Promise<User | null> {
-    const user = await this.userModel
-      .findOne({
-        userId,
-        $or: [
-          { email: { $ne: null }, isEmailVerified: true },
-          { phone: { $ne: null }, isPhoneVerified: true },
-        ],
-      })
-      .exec()
-      .then((user) => user?.toJSON());
-
-    return user || null;
+    return users.length > 0 ? users : [];
   }
 
   /**
@@ -97,7 +92,7 @@ export class UserService {
         throw AppException.notFound(
           `User with userId ${userId} not found`,
           'USER_NOT_FOUND',
-          'UserService.update',
+          `${this.constructor.name}.update`,
         );
       }
 
@@ -124,7 +119,7 @@ export class UserService {
       throw AppException.notFound(
         `User with userId ${userId} not found`,
         'USER_NOT_FOUND',
-        'UserService.delete',
+        `${this.constructor.name}.delete`,
       );
     }
 

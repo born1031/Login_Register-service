@@ -8,13 +8,19 @@ import {
   NotFoundException,
   Post,
   Query,
+  UseGuards,
+  Request,
+  UnauthorizedException,
 } from '@nestjs/common';
+import type { Request as ExpressRequest } from 'express';
+import { JwtGuard } from '../common/guards';
 import { UserService } from './user.service';
 import { FindUserDto, UpdateUserDto } from './dto';
 import { User } from './entities';
 import { PaginationDto } from '../common/dto';
 
 @Controller('user')
+@UseGuards(JwtGuard)
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
@@ -81,12 +87,18 @@ export class UserController {
     };
   }
 
-  @Patch(':id')
+  @Patch()
   async update(
-    @Param('id') id: string,
     @Body() updateUserDto: UpdateUserDto,
+    @Request() req: ExpressRequest,
   ): Promise<{ code: number; message: string; data?: User }> {
-    const updatedUser = await this.userService.update(id, updateUserDto);
+    const { userId } = req.user as User;
+
+    if (!userId) {
+      throw new UnauthorizedException('User not authorized');
+    }
+
+    const updatedUser = await this.userService.update(userId, updateUserDto);
 
     return {
       code: 200,
@@ -95,15 +107,22 @@ export class UserController {
     };
   }
 
-  @Delete(':id')
+  @Delete()
   async delete(
-    @Param('id') id: string,
+    @Request() req: ExpressRequest,
   ): Promise<{ code: number; message: string }> {
-    await this.userService.delete(id);
+    const { userId } = req.user as User;
+
+    if (!userId) {
+      throw new UnauthorizedException('User not authorized');
+    }
+
+    // TODO: Change action to update the user's status to inactive instead of deleting permanently.
+    await this.userService.delete(userId);
 
     return {
       code: 200,
-      message: `User with userId ${id} has been deleted`,
+      message: `User with userId ${userId} has been deleted`,
     };
   }
 }

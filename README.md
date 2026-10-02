@@ -96,3 +96,17 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+
+## Git commit rule
+主要類型
+feat：新增或修改 功能（feature）。
+fix：修復錯誤（bug fix）。
+
+其他常用類型docs：只修改說明文件（documentation）。
+style：調整程式碼格式（不影響程式碼運作，如空白、分號等）。
+refactor：重構程式碼（既不是新功能也不是改 bug）。
+perf：優化效能、改善速度。
+test：增加或修改測試程式碼。
+chore：雜項、建構程序或輔助工具的變動。
+ci：持續集成相關檔案的修改。

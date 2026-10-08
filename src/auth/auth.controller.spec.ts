@@ -88,7 +88,7 @@ describe('AuthController', () => {
   describe('login', () => {
     it('rejects unsupported providers', async () => {
       await expect(
-        controller.login('google', req(), makeRes()),
+        controller.login('unknown', req(), makeRes()),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
@@ -99,7 +99,7 @@ describe('AuthController', () => {
         refreshToken: 'r',
       });
       authenticate.mockImplementation(
-        (_s, _o, cb: (e: unknown, u?: unknown) => Promise<void>) => () =>
+        (_s, _o, cb: (e: unknown, u?: unknown) => unknown) => () =>
           cb(null, user),
       );
       const res = makeRes();

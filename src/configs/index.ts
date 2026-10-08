@@ -3,3 +3,4 @@ export * from './db.config';
 export * from './redis.config';
 export * from './argon2.config';
 export * from './jwt.config';
+export * from './google.config';

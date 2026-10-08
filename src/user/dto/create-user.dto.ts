@@ -1,6 +1,49 @@
-import { IsEmail, IsPhoneNumber, IsString, IsOptional } from 'class-validator';
-import { ThirdPartyRawData } from '../entities';
+import {
+  IsArray,
+  IsDate,
+  IsEmail,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsPhoneNumber,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { IsOptionalPassword } from '../../common/validators/password.decorator';
+
+export class ThirdPartyRawDataDto {
+  /**
+   * Third-party provider name
+   * @example "google"
+   */
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+
+  /**
+   * User id on the third-party provider
+   * @example "12345"
+   */
+  @IsString()
+  @IsNotEmpty()
+  providerUserId!: string;
+
+  /**
+   * Raw profile returned by the provider
+   */
+  @IsOptional()
+  @IsObject()
+  profile?: Record<string, unknown>;
+
+  /**
+   * Time the provider was linked
+   */
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  linkedAt?: Date;
+}
 
 export class CreateUserDto {
   /**
@@ -43,9 +86,11 @@ export class CreateUserDto {
 
   /**
    * Third-party raw data
-   * @example [{ provider: "google", id: "12345" }]
+   * @example [{ name: "google", providerUserId: "12345" }]
    */
   @IsOptional()
-  @IsString({ message: 'ThirdPartyRawData must be a string' })
-  thirdPartyRawData?: ThirdPartyRawData[];
+  @IsArray({ message: 'ThirdPartyRawData must be an array' })
+  @ValidateNested({ each: true })
+  @Type(() => ThirdPartyRawDataDto)
+  thirdPartyRawData?: ThirdPartyRawDataDto[];
 }

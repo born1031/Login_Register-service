@@ -14,14 +14,7 @@ jest.mock('passport', () => ({
 describe('AuthController', () => {
   let controller: AuthController;
   let authService: Record<
-    | 'signUp'
-    | 'login'
-    | 'logout'
-    | 'generateTokens'
-    | 'generateState'
-    | 'validateState'
-    | 'generatePKCEChallenge'
-    | 'clearOAuthCookies',
+    'signUp' | 'login' | 'logout' | 'generateTokens',
     jest.Mock
   >;
   const authenticate = (passport as unknown as { authenticate: unknown })
@@ -30,11 +23,15 @@ describe('AuthController', () => {
     [string, object, (e: unknown, u?: unknown) => unknown]
   >;
 
-  const makeRes = () =>
-    ({ json: jest.fn(), cookie: jest.fn() }) as unknown as Response & {
-      json: jest.Mock;
-      cookie: jest.Mock;
-    };
+  const makeRes = () => {
+    const listeners: Record<string, () => void> = {};
+    return {
+      once: jest.fn((event: string, fn: () => void) => {
+        listeners[event] = fn;
+      }),
+      emit: (event: string) => listeners[event]?.(),
+    } as unknown as Response & { emit: (event: string) => void };
+  };
   const req = (extra: object = {}) =>
     ({ cookies: {}, ...extra }) as unknown as Request;
 
@@ -45,10 +42,6 @@ describe('AuthController', () => {
       login: jest.fn(),
       logout: jest.fn(),
       generateTokens: jest.fn(),
-      generateState: jest.fn(),
-      validateState: jest.fn(),
-      generatePKCEChallenge: jest.fn(),
-      clearOAuthCookies: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -85,14 +78,68 @@ describe('AuthController', () => {
     });
   });
 
-  describe('login', () => {
-    it('rejects unsupported providers', async () => {
-      await expect(
-        controller.login('unknown', req(), makeRes()),
-      ).rejects.toBeInstanceOf(BadRequestException);
+  describe('localLogin', () => {
+    it('issues tokens for the user set by the local guard', async () => {
+      const user = { userId: 'u1' };
+      authService.login.mockResolvedValue({
+        accessToken: 'a',
+        refreshToken: 'r',
+      });
+
+      const res = await controller.localLogin(req({ user }));
+
+      expect(authService.login).toHaveBeenCalledWith(user);
+      expect(res).toEqual({
+        code: 200,
+        message: 'Authentication successful',
+        data: { accessToken: 'a', refreshToken: 'r' },
+      });
+    });
+  });
+
+  describe('oauthLogin', () => {
+    it('rejects unsupported providers, including local', async () => {
+      for (const provider of ['unknown', 'local']) {
+        await expect(
+          controller.oauthLogin(provider, req(), makeRes()),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      }
+      expect(authenticate).not.toHaveBeenCalled();
     });
 
-    it('local: authenticates via passport and responds with tokens', async () => {
+    it('resolves once passport has sent the redirect', async () => {
+      const res = makeRes();
+      authenticate.mockImplementation(() => () => res.emit('finish'));
+
+      await controller.oauthLogin('google', req(), res);
+
+      expect(authenticate).toHaveBeenCalledWith('google', {
+        session: false,
+      });
+    });
+
+    it('rejects when passport calls next with an error', async () => {
+      authenticate.mockImplementation(
+        () => (_req: unknown, _res: unknown, next: (e?: unknown) => void) =>
+          next(new Error('redis down')),
+      );
+
+      await expect(
+        controller.oauthLogin('google', req(), makeRes()),
+      ).rejects.toThrow('redis down');
+    });
+  });
+
+  describe('oauthCallback', () => {
+    it('rejects unsupported providers, including local', async () => {
+      for (const provider of ['github', 'local']) {
+        await expect(
+          controller.oauthCallback(provider, req(), makeRes()),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      }
+    });
+
+    it('authenticates via passport and responds with tokens', async () => {
       const user = { userId: 'u1' };
       authService.login.mockResolvedValue({
         accessToken: 'a',
@@ -102,75 +149,52 @@ describe('AuthController', () => {
         (_s, _o, cb: (e: unknown, u?: unknown) => unknown) => () =>
           cb(null, user),
       );
-      const res = makeRes();
 
-      await controller.login('local', req(), res);
+      const res = await controller.oauthCallback('google', req(), makeRes());
 
       expect(authenticate).toHaveBeenCalledWith(
-        'local',
-        expect.objectContaining({ session: false }),
+        'google',
+        { session: false },
         expect.any(Function),
       );
       expect(authService.login).toHaveBeenCalledWith(user);
-      expect(res.json).toHaveBeenCalledWith({
+      expect(res).toEqual({
         code: 200,
         message: 'Authentication successful',
         data: { accessToken: 'a', refreshToken: 'r' },
       });
     });
 
-    it('local: rejects with BadRequestException when passport yields no user', async () => {
-      authenticate.mockImplementation((_s, _o, cb) => () => cb(null, false));
-      const res = makeRes();
+    it('rejects with the passport failure message when no user', async () => {
+      authenticate.mockImplementation(
+        (_s, _o, cb: (e: unknown, u?: unknown, i?: unknown) => unknown) => () =>
+          cb(null, false, { message: 'Invalid OAuth state' }),
+      );
 
-      await expect(
-        controller.login('local', req(), res),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(res.json).not.toHaveBeenCalled();
+      const promise = controller.oauthCallback('google', req(), makeRes());
+
+      await expect(promise).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(promise).rejects.toThrow('Invalid OAuth state');
+      expect(authService.login).not.toHaveBeenCalled();
     });
 
-    it('local: propagates passport errors (e.g. invalid credentials)', async () => {
-      const err = new UnauthorizedException('Invalid email or password');
+    it('propagates passport errors', async () => {
+      const err = new Error('Failed to obtain access token');
       authenticate.mockImplementation((_s, _o, cb) => () => cb(err));
 
-      await expect(controller.login('local', req(), makeRes())).rejects.toBe(
-        err,
-      );
+      await expect(
+        controller.oauthCallback('google', req(), makeRes()),
+      ).rejects.toBe(err);
     });
 
-    it('local: wraps non-Error passport failures into Error', async () => {
+    it('wraps non-Error passport failures into Error', async () => {
       authenticate.mockImplementation(
         (_s, _o, cb) => () => cb({ reason: 'x' }),
       );
 
-      await expect(controller.login('local', req(), makeRes())).rejects.toThrow(
-        '{"reason":"x"}',
-      );
-    });
-
-    it('local: rejects when passport calls next with an error', async () => {
-      authenticate.mockImplementation(
-        () => (_req: unknown, _res: unknown, next: (e?: unknown) => void) =>
-          next(new Error('missing credentials')),
-      );
-
-      await expect(controller.login('local', req(), makeRes())).rejects.toThrow(
-        'missing credentials',
-      );
-    });
-  });
-
-  describe('callback', () => {
-    it('rejects unsupported providers', async () => {
       await expect(
-        controller.callback('github', 's', req(), makeRes()),
-      ).rejects.toBeInstanceOf(BadRequestException);
-    });
-
-    it('rejects the local provider', async () => {
-      await expect(
-        controller.callback('local', 's', req(), makeRes()),
-      ).rejects.toThrow('Local provider does not support callback endpoint');
+        controller.oauthCallback('google', req(), makeRes()),
+      ).rejects.toThrow('{"reason":"x"}');
     });
   });
 

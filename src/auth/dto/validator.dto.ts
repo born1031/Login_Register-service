@@ -1,6 +1,8 @@
-import { OmitType, PartialType } from '@nestjs/mapped-types';
-import { CreateUserDto } from '../../user/dto';
+import { PickType } from '@nestjs/mapped-types';
+import { FindUserDto } from '../../user/dto';
 
-export class UserValidatorDto extends PartialType(
-  OmitType(CreateUserDto, ['phone', 'name', 'avatar'] as const),
-) {}
+export class UserValidatorDto extends PickType(FindUserDto, [
+  'email',
+  'password',
+  'thirdPartyRawData',
+] as const) {}

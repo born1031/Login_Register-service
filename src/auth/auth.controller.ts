@@ -1,6 +1,7 @@
 import { SignUpDto } from './dto/signup.dto';
 import {
   Controller,
+  Get,
   Post,
   Body,
   Param,
@@ -8,14 +9,13 @@ import {
   Req,
   Request,
   Res,
-  Query,
   UseGuards,
   UnauthorizedException,
 } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
 import passport from 'passport';
 import { AuthService } from './auth.service';
 import type {
-  CookieOptions,
   NextFunction,
   Request as ExpressRequest,
   Response,
@@ -24,68 +24,74 @@ import { ResponseJWT } from '../common/interfaces';
 import { User } from '../user/entities';
 import { JwtGuard } from '../common/guards';
 
-// TODO: for testing, so far only local is supported, but we will support other providers in the future.
-// const SUPPORTED_PROVIDERS = ['local', 'google', 'facebook', 'github', 'line'];
-const SUPPORTED_PROVIDERS = ['local'];
-const LOCAL_PROVIDER = 'local';
-const OAUTH_COOKIE_TTL_MS = 5 * 60 * 1000;
-export const OAUTH_COOKIE_STATE_KEY = 'state';
-export const OAUTH_COOKIE_CODE_VERIFIER_KEY = 'code_verifier';
+// TODO: support other providers in the future.
+// const OAUTH_PROVIDERS = ['google', 'facebook', 'github', 'line'];
+const OAUTH_PROVIDERS = ['google'];
+
+type PassportInfo = { message?: string } | string | undefined;
+
+const toError = (err: unknown): Error =>
+  err instanceof Error ? err : new Error(JSON.stringify(err));
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  private runPassportRedirect(
+  private assertOAuthProvider(provider: string): void {
+    if (!OAUTH_PROVIDERS.includes(provider)) {
+      throw new BadRequestException(`Unsupported OAuth provider: ${provider}`);
+    }
+  }
+
+  /**
+   * Run the OAuth authorization step, which ends with a redirect to the provider.
+   */
+  private async runPassportRedirect(
     strategy: string,
     req: ExpressRequest,
     res: Response,
-    options: Record<string, unknown> = {},
-  ): void {
-    const authenticate = passport.authenticate(strategy, {
-      session: false,
-      ...options,
-    }) as (req: ExpressRequest, res: Response, next: NextFunction) => void;
+  ): Promise<void> {
+    await new Promise<void>((resolve, reject) => {
+      const authenticate = passport.authenticate(strategy, {
+        session: false,
+      }) as (req: ExpressRequest, res: Response, next: NextFunction) => void;
 
-    authenticate(req, res, (err?: unknown) => {
-      if (err) {
-        throw err instanceof Error ? err : new Error(JSON.stringify(err));
-      }
+      res.once('finish', () => resolve());
+      authenticate(req, res, (err?: unknown) => reject(toError(err)));
     });
   }
 
+  /**
+   * Run the OAuth callback step and resolve with the authenticated user.
+   */
   private async runPassportCallback(
     strategy: string,
     req: ExpressRequest,
     res: Response,
-    options: Record<string, unknown> = {},
-  ): Promise<ResponseJWT> {
-    return await new Promise<ResponseJWT>((resolve, reject) => {
+  ): Promise<User> {
+    return await new Promise<User>((resolve, reject) => {
       const authenticate = passport.authenticate(
         strategy,
-        { session: false, ...options },
-        async (err: unknown, user?: User) => {
+        { session: false },
+        (err: unknown, user?: User | false, info?: PassportInfo) => {
           if (err) {
-            reject(err instanceof Error ? err : new Error(JSON.stringify(err)));
+            reject(toError(err));
             return;
           }
 
           if (!user) {
-            reject(new BadRequestException('Authentication failed'));
+            const message = typeof info === 'string' ? info : info?.message;
+            reject(
+              new UnauthorizedException(message ?? 'Authentication failed'),
+            );
             return;
           }
 
-          const jwt = await this.authService.login(user);
-
-          resolve(jwt);
+          resolve(user);
         },
       ) as (req: ExpressRequest, res: Response, next: NextFunction) => void;
 
-      authenticate(req, res, (err?: unknown) => {
-        if (err) {
-          reject(err instanceof Error ? err : new Error(JSON.stringify(err)));
-        }
-      });
+      authenticate(req, res, (err?: unknown) => reject(toError(err)));
     });
   }
 
@@ -106,95 +112,44 @@ export class AuthController {
     };
   }
 
-  // Login endpoint for various providers (local, Google, Facebook, Line, etc.)
-  @Post(':provider/login')
-  async login(
-    @Param('provider') provider: string, // e.g., 'local', 'google', 'facebook', 'line', etc.
+  // Login by email and password
+  @Post('local/login')
+  @UseGuards(AuthGuard('local'))
+  async localLogin(
+    @Req() req: ExpressRequest,
+  ): Promise<{ code: number; message: string; data: ResponseJWT }> {
+    const jwtTokens = await this.authService.login(req.user as User);
+
+    return {
+      code: 200,
+      message: 'Authentication successful',
+      data: jwtTokens,
+    };
+  }
+
+  // Start OAuth login, redirects the browser to the provider (Google, Facebook, Line, etc.)
+  @Get(':provider/login')
+  async oauthLogin(
+    @Param('provider') provider: string,
     @Req() req: ExpressRequest,
     @Res() res: Response,
   ): Promise<void> {
-    if (!SUPPORTED_PROVIDERS.includes(provider)) {
-      throw new BadRequestException(`Unsupported provider: ${provider}`);
-    }
+    this.assertOAuthProvider(provider);
 
-    if (provider === LOCAL_PROVIDER) {
-      const jwtTokens = await this.runPassportCallback(provider, req, res);
-
-      res.json({
-        code: 200,
-        message: 'Authentication successful',
-        data: jwtTokens,
-      });
-
-      return;
-    }
-
-    const state = await this.authService.generateState();
-    const { codeVerifier, codeChallenge } =
-      this.authService.generatePKCEChallenge();
-    const cookieOptions: CookieOptions = {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: OAUTH_COOKIE_TTL_MS,
-    };
-
-    res.cookie(OAUTH_COOKIE_STATE_KEY, state, cookieOptions);
-    res.cookie(OAUTH_COOKIE_CODE_VERIFIER_KEY, codeVerifier, cookieOptions);
-
-    this.runPassportRedirect(provider, req, res, {
-      state,
-      codeChallenge,
-      codeChallengeMethod: 'S256',
-    });
+    await this.runPassportRedirect(provider, req, res);
   }
 
-  @Post(':provider/callback')
-  async callback(
+  // OAuth redirect URI, the provider redirects the browser back here with ?code=&state=
+  @Get(':provider/callback')
+  async oauthCallback(
     @Param('provider') provider: string,
-    @Query(OAUTH_COOKIE_STATE_KEY) state: string,
     @Req() req: ExpressRequest,
-    @Res() res: Response,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<{ code: number; message: string; data: ResponseJWT }> {
-    if (!SUPPORTED_PROVIDERS.includes(provider)) {
-      throw new BadRequestException(`Unsupported provider: ${provider}`);
-    }
+    this.assertOAuthProvider(provider);
 
-    if (provider === LOCAL_PROVIDER) {
-      throw new BadRequestException(
-        'Local provider does not support callback endpoint',
-      );
-    }
-
-    const stateFromCookie = req.cookies[OAUTH_COOKIE_STATE_KEY] as string;
-    const codeVerifierFromCookie = req.cookies[
-      OAUTH_COOKIE_CODE_VERIFIER_KEY
-    ] as string;
-
-    // Validate the state
-    if (!stateFromCookie || !state || stateFromCookie !== state) {
-      throw new BadRequestException('Invalid OAuth state');
-    }
-
-    if (!(await this.authService.validateState(state))) {
-      throw new BadRequestException('Invalid or expired OAuth state');
-    }
-
-    // validate the PKCE code verifier
-    if (!codeVerifierFromCookie) {
-      throw new BadRequestException('Missing PKCE code verifier');
-    }
-
-    const jwtTokens = await this.runPassportCallback(provider, req, res, {
-      state,
-      codeVerifier: codeVerifierFromCookie,
-    });
-
-    if (!jwtTokens) {
-      throw new BadRequestException('Authentication failed');
-    }
-
-    this.authService.clearOAuthCookies(res);
+    const user = await this.runPassportCallback(provider, req, res);
+    const jwtTokens = await this.authService.login(user);
 
     return {
       code: 200,

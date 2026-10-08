@@ -8,6 +8,7 @@ import {
   redisConfig,
   argon2Config,
   jwtConfig,
+  googleConfig,
 } from './configs';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Message, MessageSchema } from './infra/mongoose';
@@ -19,7 +20,14 @@ import { AuthModule } from './auth/auth.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, mongodbConfig, redisConfig, argon2Config, jwtConfig],
+      load: [
+        appConfig,
+        mongodbConfig,
+        redisConfig,
+        argon2Config,
+        jwtConfig,
+        googleConfig,
+      ],
     }),
     MongooseModule.forRootAsync({
       inject: [ConfigService],

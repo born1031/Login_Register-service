@@ -7,9 +7,18 @@ import { LocalStrategy } from './strategies';
 import { CryptoModule } from '../common/crypto/crypto.module';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
+import { GoogleStrategy } from './strategies/google';
+import { OAuthStateStore } from './oauth-state.store';
+
 @Module({
   imports: [ConfigModule, UserModule, CryptoModule, JwtModule.register({})],
   controllers: [AuthController],
-  providers: [AuthService, LocalStrategy, RedisService],
+  providers: [
+    AuthService,
+    LocalStrategy,
+    GoogleStrategy,
+    OAuthStateStore,
+    RedisService,
+  ],
 })
 export class AuthModule {}

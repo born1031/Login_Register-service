@@ -1,7 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Response } from 'express';
 import { AuthService } from './auth.service';
 import { CryptoService } from '../common/crypto/crypto.service';
 import { RedisService } from '../infra/redis/redis.service';
@@ -101,68 +100,6 @@ describe('AuthService', () => {
         'token-for-refresh-secret',
         604800,
       );
-    });
-  });
-
-  describe('OAuth state', () => {
-    it('generateState stores a random 64-hex state for 5 minutes', async () => {
-      const state = await service.generateState();
-
-      expect(state).toMatch(/^[0-9a-f]{64}$/);
-      expect(redisService.set).toHaveBeenCalledWith(
-        `oauth_state:${state}`,
-        'valid',
-        300,
-      );
-      await expect(service.generateState()).resolves.not.toBe(state);
-    });
-
-    it('validateState returns true and consumes a known state', async () => {
-      redisService.exists.mockResolvedValue(1);
-
-      await expect(service.validateState('s')).resolves.toBe(true);
-      expect(redisService.delete).toHaveBeenCalledWith('oauth_state:s');
-    });
-
-    it('validateState returns false for unknown/expired state', async () => {
-      redisService.exists.mockResolvedValue(0);
-
-      await expect(service.validateState('s')).resolves.toBe(false);
-      expect(redisService.delete).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('clearOAuthCookies', () => {
-    it('clears state and code_verifier cookies', () => {
-      const clearCookie = jest.fn();
-      const res = { clearCookie } as unknown as Response;
-
-      service.clearOAuthCookies(res);
-
-      const opts: unknown = expect.objectContaining({
-        httpOnly: true,
-        sameSite: 'lax',
-      });
-      expect(clearCookie).toHaveBeenCalledWith('state', opts);
-      expect(clearCookie).toHaveBeenCalledWith('code_verifier', opts);
-    });
-  });
-
-  describe('PKCE', () => {
-    it('generates a verifier/challenge pair that validates', () => {
-      const { codeVerifier, codeChallenge } = service.generatePKCEChallenge();
-
-      expect(codeVerifier).toMatch(/^[A-Za-z0-9_-]+$/);
-      expect(codeChallenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
-      expect(service.validatePKCEChallenge(codeVerifier, codeChallenge)).toBe(
-        true,
-      );
-    });
-
-    it('rejects a mismatching verifier', () => {
-      const { codeChallenge } = service.generatePKCEChallenge();
-
-      expect(service.validatePKCEChallenge('other', codeChallenge)).toBe(false);
     });
   });
 

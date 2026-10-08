@@ -58,14 +58,18 @@ export class UserService {
     }
 
     const { thirdPartyRawData, ...otherInfo } = userInfo;
-    const query: Record<string, unknown> = {
-      ...Object.fromEntries(
-        Object.entries(otherInfo).filter(([, v]) => v !== undefined),
-      ),
-    };
+    const query: Record<string, unknown> = this.omitUndefined(otherInfo);
 
     if (thirdPartyRawData) {
-      query.thirdPartyRawData = { $elemMatch: thirdPartyRawData };
+      const elemQuery = this.omitUndefined({
+        ...thirdPartyRawData,
+        name: thirdPartyRawData.name?.trim().toLowerCase(),
+        providerUserId: thirdPartyRawData.providerUserId?.trim(),
+      });
+
+      if (Object.keys(elemQuery).length > 0) {
+        query.thirdPartyRawData = { $elemMatch: elemQuery };
+      }
     }
 
     const users = await this.userModel
@@ -124,6 +128,12 @@ export class UserService {
     }
 
     return deletedUser;
+  }
+
+  private omitUndefined(obj: object): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(obj).filter(([, v]) => v !== undefined),
+    );
   }
 
   private isMongooseValidationError(

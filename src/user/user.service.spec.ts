@@ -178,13 +178,24 @@ describe('UserService', () => {
 
     it('turns thirdPartyRawData into an $elemMatch query', async () => {
       userModel.find.mockReturnValue(query([]));
-      const raw = { provider: 'google', id: '1' };
 
-      await service.find({ thirdPartyRawData: raw as never });
+      await service.find({
+        thirdPartyRawData: { name: ' Google ', providerUserId: '1' },
+      });
 
       expect(userModel.find).toHaveBeenCalledWith({
-        thirdPartyRawData: { $elemMatch: raw },
+        thirdPartyRawData: {
+          $elemMatch: { name: 'google', providerUserId: '1' },
+        },
       });
+    });
+
+    it('ignores an empty thirdPartyRawData filter', async () => {
+      userModel.find.mockReturnValue(query([]));
+
+      await service.find({ email: 'a@b.co', thirdPartyRawData: {} });
+
+      expect(userModel.find).toHaveBeenCalledWith({ email: 'a@b.co' });
     });
 
     it('returns an empty array when nothing matches', async () => {

@@ -37,7 +37,7 @@ async function bootstrap() {
 
   // TODO: add rate limit for all API requests.
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(configService.get<number>('app.port', 3000));
 
   console.log(`Application is running on: ${await app.getUrl()}`);
 }

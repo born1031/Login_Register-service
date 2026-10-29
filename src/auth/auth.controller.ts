@@ -24,9 +24,7 @@ import { ResponseJWT } from '../common/interfaces';
 import { User } from '../user/entities';
 import { JwtGuard } from '../common/guards';
 
-// TODO: support other providers in the future.
-// const OAUTH_PROVIDERS = ['google', 'facebook', 'github', 'line'];
-const OAUTH_PROVIDERS = ['google', 'line'];
+const OAUTH_PROVIDERS = ['google', 'facebook', 'line'];
 
 type PassportInfo = { message?: string } | string | undefined;
 

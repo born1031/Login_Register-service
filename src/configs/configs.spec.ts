@@ -1,6 +1,7 @@
 import { appConfig } from './app.config';
 import { argon2Config } from './argon2.config';
 import { jwtConfig } from './jwt.config';
+import { facebookConfig } from './facebook.config';
 
 const ORIGINAL_ENV = process.env;
 
@@ -143,4 +144,41 @@ describe('jwtConfig', () => {
 
     expect(() => jwtConfig()).toThrow('Missing JWT configuration');
   });
+});
+
+describe('facebookConfig', () => {
+  beforeEach(() => {
+    process.env.FACEBOOK_APP_ID = 'id';
+    process.env.FACEBOOK_APP_SECRET = 'secret';
+    delete process.env.FACEBOOK_SCOPE;
+  });
+
+  it('defaults scope to public_profile', () => {
+    expect(facebookConfig()).toEqual({
+      id: 'id',
+      secret: 'secret',
+      scope: ['public_profile'],
+    });
+  });
+
+  it('splits scope on commas and whitespace', () => {
+    process.env.FACEBOOK_SCOPE = ' public_profile, email  user_friends,';
+
+    expect(facebookConfig().scope).toEqual([
+      'public_profile',
+      'email',
+      'user_friends',
+    ]);
+  });
+
+  it.each(['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET'])(
+    'throws when %s is missing',
+    (key) => {
+      delete process.env[key];
+
+      expect(() => facebookConfig()).toThrow(
+        'Missing environment variables: FACEBOOK_APP_ID or FACEBOOK_APP_SECRET',
+      );
+    },
+  );
 });

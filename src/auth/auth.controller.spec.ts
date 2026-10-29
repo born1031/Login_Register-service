@@ -118,6 +118,20 @@ describe('AuthController', () => {
       });
     });
 
+    it.each(['google', 'facebook', 'line'])(
+      'accepts the %s provider',
+      async (provider) => {
+        const res = makeRes();
+        authenticate.mockImplementation(() => () => res.emit('finish'));
+
+        await controller.oauthLogin(provider, req(), res);
+
+        expect(authenticate).toHaveBeenCalledWith(provider, {
+          session: false,
+        });
+      },
+    );
+
     it('rejects when passport calls next with an error', async () => {
       authenticate.mockImplementation(
         () => (_req: unknown, _res: unknown, next: (e?: unknown) => void) =>

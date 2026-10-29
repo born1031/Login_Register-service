@@ -60,6 +60,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     // If the user does not exist, create a new user
     const newUser = await this.userService.create({
       email,
+      name: profile.displayName,
       thirdPartyRawData: [
         {
           name: 'google',

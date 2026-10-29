@@ -10,6 +10,7 @@ import {
   jwtConfig,
   googleConfig,
   lineConfig,
+  facebookConfig,
 } from './configs';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Message, MessageSchema } from './infra/mongoose';
@@ -29,6 +30,7 @@ import { AuthModule } from './auth/auth.module';
         jwtConfig,
         googleConfig,
         lineConfig,
+        facebookConfig,
       ],
     }),
     MongooseModule.forRootAsync({

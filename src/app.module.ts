@@ -9,6 +9,7 @@ import {
   argon2Config,
   jwtConfig,
   googleConfig,
+  lineConfig,
 } from './configs';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Message, MessageSchema } from './infra/mongoose';
@@ -27,6 +28,7 @@ import { AuthModule } from './auth/auth.module';
         argon2Config,
         jwtConfig,
         googleConfig,
+        lineConfig,
       ],
     }),
     MongooseModule.forRootAsync({

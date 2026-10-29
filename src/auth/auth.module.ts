@@ -3,11 +3,10 @@ import { RedisService } from '../infra/redis/redis.service';
 import { AuthController } from './auth.controller';
 import { UserModule } from '../user/user.module';
 import { AuthService } from './auth.service';
-import { LocalStrategy } from './strategies';
+import { LocalStrategy, GoogleStrategy, LineStrategy } from './strategies';
 import { CryptoModule } from '../common/crypto/crypto.module';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
-import { GoogleStrategy } from './strategies/google';
 import { OAuthStateStore } from './oauth-state.store';
 
 @Module({
@@ -17,6 +16,7 @@ import { OAuthStateStore } from './oauth-state.store';
     AuthService,
     LocalStrategy,
     GoogleStrategy,
+    LineStrategy,
     OAuthStateStore,
     RedisService,
   ],

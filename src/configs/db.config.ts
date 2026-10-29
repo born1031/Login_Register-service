@@ -2,8 +2,6 @@ import { registerAs } from '@nestjs/config';
 
 export type MongoDBConfig = {
   uri: string | undefined;
-  host: string;
-  port: number;
   database: string;
 };
 
@@ -23,8 +21,6 @@ export const mongodbConfig = registerAs('mongoDB', (): MongoDBConfig => {
 
   return {
     uri: process.env.MONGO_DB_URI?.trim(),
-    host: process.env.MONGO_DB_HOST?.trim() || 'localhost',
-    port,
     database,
   };
 });

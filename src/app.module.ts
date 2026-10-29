@@ -35,21 +35,10 @@ import { AuthModule } from './auth/auth.module';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         const uri = configService.get<string>('mongoDB.uri');
-
-        if (uri) {
-          return {
-            uri,
-            useNewUrlParser: true,
-            useUnifiedTopology: true,
-          };
-        }
-
-        const host = configService.get<string>('mongoDB.host', 'localhost');
-        const port = configService.get<number>('mongoDB.port', 27017);
         const database = configService.get<string>('mongoDB.database');
 
         return {
-          uri: `mongodb://${host}:${port}/${database}`,
+          uri: `mongodb://${uri}/${database}`,
         };
       },
     }),

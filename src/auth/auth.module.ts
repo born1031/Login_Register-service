@@ -13,9 +13,16 @@ import { CryptoModule } from '../common/crypto/crypto.module';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 import { OAuthStateStore } from './oauth-state.store';
+import { MailModule } from '../mail/mail/mail.module';
 
 @Module({
-  imports: [ConfigModule, UserModule, CryptoModule, JwtModule.register({})],
+  imports: [
+    ConfigModule,
+    UserModule,
+    CryptoModule,
+    JwtModule.register({}),
+    MailModule,
+  ],
   controllers: [AuthController],
   providers: [
     AuthService,

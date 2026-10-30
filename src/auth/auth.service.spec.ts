@@ -12,7 +12,7 @@ describe('AuthService', () => {
   let jwtService: { signAsync: jest.Mock };
   let redisService: Record<'set' | 'get' | 'delete' | 'exists', jest.Mock>;
   let cryptoService: Record<'hashPassword' | 'verifyPassword', jest.Mock>;
-  let userService: Record<'find' | 'create', jest.Mock>;
+  let userService: Record<'find' | 'create' | 'update', jest.Mock>;
 
   const jwtConfig = {
     accessSecret: 'access-secret',
@@ -39,7 +39,7 @@ describe('AuthService', () => {
       hashPassword: jest.fn().mockResolvedValue('hashed'),
       verifyPassword: jest.fn(),
     };
-    userService = { find: jest.fn(), create: jest.fn() };
+    userService = { find: jest.fn(), create: jest.fn(), update: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -214,6 +214,62 @@ describe('AuthService', () => {
 
       expect(redisService.delete).toHaveBeenCalledWith('access_token:sub');
       expect(redisService.delete).toHaveBeenCalledWith('refresh_token:sub');
+    });
+  });
+
+  describe('verifyEmail', () => {
+    const token = Buffer.from('u1:abc123', 'utf8').toString('base64url');
+
+    it('marks the user verified and deletes the token when it matches', async () => {
+      redisService.get.mockResolvedValue(token);
+      userService.update.mockResolvedValue({ userId: 'u1' });
+
+      await expect(service.verifyEmail(token)).resolves.toBe(true);
+      expect(redisService.get).toHaveBeenCalledWith('email-verify:u1');
+      expect(userService.update).toHaveBeenCalledWith('u1', {
+        isEmailVerified: true,
+      });
+      expect(redisService.delete).toHaveBeenCalledWith('email-verify:u1');
+    });
+
+    it('keeps the token when the user update fails', async () => {
+      redisService.get.mockResolvedValue(token);
+      userService.update.mockRejectedValue(new Error('db down'));
+
+      await expect(service.verifyEmail(token)).rejects.toThrow('db down');
+      expect(redisService.delete).not.toHaveBeenCalled();
+    });
+
+    it('returns false when no token is stored (expired or unknown)', async () => {
+      redisService.get.mockResolvedValue(null);
+
+      await expect(service.verifyEmail(token)).resolves.toBe(false);
+      expect(userService.update).not.toHaveBeenCalled();
+      expect(redisService.delete).not.toHaveBeenCalled();
+    });
+
+    it('returns false when the stored token differs', async () => {
+      redisService.get.mockResolvedValue(
+        Buffer.from('u1:other', 'utf8').toString('base64url'),
+      );
+
+      await expect(service.verifyEmail(token)).resolves.toBe(false);
+      expect(userService.update).not.toHaveBeenCalled();
+    });
+
+    it('looks up by the userId decoded from a malformed token', async () => {
+      redisService.get.mockResolvedValue(null);
+
+      await expect(service.verifyEmail('garbage')).resolves.toBe(false);
+      expect(redisService.get).toHaveBeenCalledWith(
+        `email-verify:${Buffer.from('garbage', 'base64url').toString('utf8').split(':')[0]}`,
+      );
+    });
+
+    it('propagates redis lookup errors', async () => {
+      redisService.get.mockRejectedValue(new Error('redis down'));
+
+      await expect(service.verifyEmail(token)).rejects.toThrow('redis down');
     });
   });
 });

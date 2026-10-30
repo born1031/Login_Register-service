@@ -6,6 +6,8 @@ import {
   Body,
   Param,
   BadRequestException,
+  Logger,
+  HttpCode,
   Req,
   Request,
   Res,
@@ -14,6 +16,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import passport from 'passport';
+import pRetry from 'p-retry';
 import { AuthService } from './auth.service';
 import type {
   NextFunction,
@@ -23,6 +26,8 @@ import type {
 import { ResponseJWT } from '../common/interfaces';
 import { User } from '../user/entities';
 import { JwtGuard } from '../common/guards';
+import { MailService } from '../mail/mail/mail.service';
+import { ResendVerificationDto } from './dto';
 
 const OAUTH_PROVIDERS = ['google', 'facebook', 'line'];
 
@@ -33,7 +38,12 @@ const toError = (err: unknown): Error =>
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  private readonly logger = new Logger(AuthController.name);
+
+  constructor(
+    private readonly authService: AuthService,
+    private readonly mailService: MailService,
+  ) {}
 
   private assertOAuthProvider(provider: string): void {
     if (!OAUTH_PROVIDERS.includes(provider)) {
@@ -101,7 +111,23 @@ export class AuthController {
     const user = await this.authService.signUp(signUpDto);
 
     if (user) {
-      // TODO: send verification email to user's email address.
+      // The user is already created; a mail failure must not fail the signup.
+      await pRetry(
+        () => this.mailService.sendVerificationEmail(user.email, user.userId),
+        {
+          retries: 3,
+          onFailedAttempt: ({ error, attemptNumber, retriesLeft }) => {
+            this.logger.warn(
+              `Verification email to user ${user.userId} failed (attempt ${attemptNumber}, ${retriesLeft} retries left): ${error.message}`,
+            );
+          },
+        },
+      ).catch((err) =>
+        this.logger.error(
+          `Failed to send verification email to user ${user.userId}`,
+          toError(err).stack,
+        ),
+      );
     }
 
     return {
@@ -201,6 +227,57 @@ export class AuthController {
         accessToken: jwtTokens[0],
         refreshToken: jwtTokens[1],
       },
+    };
+  }
+
+  @Get('verify-email/:token')
+  async verifyEmail(
+    @Param('token') token: string,
+  ): Promise<{ code: number; message: string }> {
+    const result = await this.authService.verifyEmail(token);
+
+    if (!result) {
+      throw new BadRequestException('verify email failed.');
+    }
+
+    return {
+      code: 200,
+      message: 'Email verified successfully',
+    };
+  }
+
+  // Always responds the same way so the endpoint cannot be used to probe
+  // which emails are registered or verified.
+  @Post('verify-email/resend')
+  @HttpCode(200)
+  async resendVerificationEmail(
+    @Body() { email }: ResendVerificationDto,
+  ): Promise<{ code: number; message: string }> {
+    const user = await this.authService.validateUser({ email });
+
+    if (user && !user.isEmailVerified) {
+      await pRetry(
+        () => this.mailService.sendVerificationEmail(user.email, user.userId),
+        {
+          retries: 3,
+          onFailedAttempt: ({ error, attemptNumber, retriesLeft }) => {
+            this.logger.warn(
+              `Verification email to user ${user.userId} failed (attempt ${attemptNumber}, ${retriesLeft} retries left): ${error.message}`,
+            );
+          },
+        },
+      ).catch((err) =>
+        this.logger.error(
+          `Failed to send verification email to user ${user.userId}`,
+          toError(err).stack,
+        ),
+      );
+    }
+
+    return {
+      code: 200,
+      message:
+        'If the email is registered and not yet verified, a verification email has been sent.',
     };
   }
 }

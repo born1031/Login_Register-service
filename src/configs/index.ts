@@ -6,3 +6,4 @@ export * from './jwt.config';
 export * from './google.config';
 export * from './line.config';
 export * from './facebook.config';
+export * from './mail.config';

@@ -2,6 +2,7 @@ import { appConfig } from './app.config';
 import { argon2Config } from './argon2.config';
 import { jwtConfig } from './jwt.config';
 import { facebookConfig } from './facebook.config';
+import { mailConfig } from './mail.config';
 
 const ORIGINAL_ENV = process.env;
 
@@ -14,7 +15,7 @@ afterAll(() => {
 
 describe('appConfig', () => {
   beforeEach(() => {
-    for (const k of ['APP_ENV', 'APP_PORT', 'APP_NAME', 'CORS_ORIGIN']) {
+    for (const k of ['APP_ENV', 'APP_PORT', 'APP_NAME', 'APP_DOMAIN']) {
       delete process.env[k];
     }
   });
@@ -24,7 +25,7 @@ describe('appConfig', () => {
       name: 'NestJS Application',
       port: 3000,
       env: 'development',
-      corsOrigin: '*',
+      domain: '*',
     });
   });
 
@@ -32,13 +33,13 @@ describe('appConfig', () => {
     process.env.APP_ENV = ' staging ';
     process.env.APP_PORT = ' 8080 ';
     process.env.APP_NAME = ' My App ';
-    process.env.CORS_ORIGIN = ' https://x.dev ';
+    process.env.APP_DOMAIN = ' https://x.dev ';
 
     expect(appConfig()).toEqual({
       name: 'My App',
       port: 8080,
       env: 'staging',
-      corsOrigin: 'https://x.dev',
+      domain: 'https://x.dev',
     });
   });
 
@@ -48,17 +49,17 @@ describe('appConfig', () => {
     expect(() => appConfig()).toThrow('Invalid environment variable: APP_PORT');
   });
 
-  it('forbids wildcard CORS in production', () => {
+  it('forbids wildcard domain in production', () => {
     process.env.APP_ENV = 'production';
 
-    expect(() => appConfig()).toThrow(/CORS_ORIGIN must be set/);
+    expect(() => appConfig()).toThrow(/APP_DOMAIN must be set/);
   });
 
-  it('allows a specific CORS origin in production', () => {
+  it('allows a specific domain in production', () => {
     process.env.APP_ENV = 'production';
-    process.env.CORS_ORIGIN = 'https://x.dev';
+    process.env.APP_DOMAIN = 'https://x.dev';
 
-    expect(appConfig().corsOrigin).toBe('https://x.dev');
+    expect(appConfig().domain).toBe('https://x.dev');
   });
 });
 
@@ -178,6 +179,72 @@ describe('facebookConfig', () => {
 
       expect(() => facebookConfig()).toThrow(
         'Missing environment variables: FACEBOOK_APP_ID or FACEBOOK_APP_SECRET',
+      );
+    },
+  );
+});
+
+describe('mailConfig', () => {
+  beforeEach(() => {
+    process.env.MAIL_USER = ' user ';
+    process.env.MAIL_PASS = ' pass ';
+    process.env.MAIL_PORT = ' 587 ';
+    delete process.env.MAIL_HOST;
+    delete process.env.MAIL_SECURE;
+  });
+
+  it('returns trimmed values with host defaulting to localhost', () => {
+    expect(mailConfig()).toEqual({
+      host: 'localhost',
+      port: 587,
+      secure: false,
+      user: 'user',
+      pass: 'pass',
+    });
+  });
+
+  it('reads MAIL_HOST', () => {
+    process.env.MAIL_HOST = ' smtp.x.dev ';
+
+    expect(mailConfig().host).toBe('smtp.x.dev');
+  });
+
+  it('enables secure when port is 465', () => {
+    process.env.MAIL_PORT = '465';
+
+    expect(mailConfig()).toMatchObject({ port: 465, secure: true });
+  });
+
+  it('derives secure from the port only', () => {
+    process.env.MAIL_SECURE = 'true';
+
+    expect(mailConfig().secure).toBe(false);
+  });
+
+  it.each(['MAIL_USER', 'MAIL_PASS'])('throws when %s is missing', (key) => {
+    delete process.env[key];
+
+    expect(() => mailConfig()).toThrow(
+      'Invalid environment variable: MAIL_USER or MAIL_PASS',
+    );
+  });
+
+  it.each(['MAIL_USER', 'MAIL_PASS'])('throws when %s is blank', (key) => {
+    process.env[key] = '   ';
+
+    expect(() => mailConfig()).toThrow(
+      'Invalid environment variable: MAIL_USER or MAIL_PASS',
+    );
+  });
+
+  it.each([undefined, 'abc', '0', '-1'])(
+    'rejects invalid MAIL_PORT %p',
+    (port) => {
+      if (port === undefined) delete process.env.MAIL_PORT;
+      else process.env.MAIL_PORT = port;
+
+      expect(() => mailConfig()).toThrow(
+        'Invalid environment variable: MAIL_PORT',
       );
     },
   );

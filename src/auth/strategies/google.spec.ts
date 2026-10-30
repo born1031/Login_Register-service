@@ -69,6 +69,7 @@ describe('GoogleStrategy', () => {
 
     expect(userService.create).toHaveBeenCalledWith({
       email: 'jane@x.dev',
+      isEmailVerified: true,
       thirdPartyRawData: [
         {
           name: 'google',

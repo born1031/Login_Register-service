@@ -11,6 +11,7 @@ import {
   googleConfig,
   lineConfig,
   facebookConfig,
+  mailConfig,
 } from './configs';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Message, MessageSchema } from './infra/mongoose';
@@ -31,6 +32,7 @@ import { AuthModule } from './auth/auth.module';
         googleConfig,
         lineConfig,
         facebookConfig,
+        mailConfig,
       ],
     }),
     MongooseModule.forRootAsync({

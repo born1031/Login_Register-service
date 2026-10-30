@@ -1,10 +1,15 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import passport from 'passport';
 import type { Request, Response } from 'express';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtGuard } from '../common/guards';
+import { MailService } from '../mail/mail/mail.service';
 
 jest.mock('passport', () => ({
   __esModule: false,
@@ -14,9 +19,15 @@ jest.mock('passport', () => ({
 describe('AuthController', () => {
   let controller: AuthController;
   let authService: Record<
-    'signUp' | 'login' | 'logout' | 'generateTokens',
+    | 'signUp'
+    | 'login'
+    | 'logout'
+    | 'generateTokens'
+    | 'verifyEmail'
+    | 'validateUser',
     jest.Mock
   >;
+  let mailService: { sendVerificationEmail: jest.Mock };
   const authenticate = (passport as unknown as { authenticate: unknown })
     .authenticate as jest.Mock<
     unknown,
@@ -36,17 +47,25 @@ describe('AuthController', () => {
     ({ cookies: {}, ...extra }) as unknown as Request;
 
   beforeEach(async () => {
+    jest.useFakeTimers();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     authenticate.mockReset();
     authService = {
       signUp: jest.fn(),
       login: jest.fn(),
       logout: jest.fn(),
       generateTokens: jest.fn(),
+      verifyEmail: jest.fn(),
+      validateUser: jest.fn(),
     };
+    mailService = { sendVerificationEmail: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
-      providers: [{ provide: AuthService, useValue: authService }],
+      providers: [
+        { provide: AuthService, useValue: authService },
+        { provide: MailService, useValue: mailService },
+      ],
     })
       .overrideGuard(JwtGuard)
       .useValue({ canActivate: () => true })
@@ -55,9 +74,14 @@ describe('AuthController', () => {
     controller = module.get(AuthController);
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
   describe('signup', () => {
     it('creates the user and returns 201 message without leaking the user', async () => {
-      authService.signUp.mockResolvedValue({ userId: 'u1' });
+      authService.signUp.mockResolvedValue({ userId: 'u1', email: 'a@b.co' });
       const dto = { email: 'a@b.co', password: 'S3cur3!Passw0rd' };
 
       const res = await controller.signup(dto);
@@ -69,12 +93,70 @@ describe('AuthController', () => {
       });
     });
 
+    it('sends a verification email to the created user', async () => {
+      authService.signUp.mockResolvedValue({ userId: 'u1', email: 'a@b.co' });
+
+      await controller.signup({ email: 'a@b.co', password: 'x' });
+
+      expect(mailService.sendVerificationEmail).toHaveBeenCalledWith(
+        'a@b.co',
+        'u1',
+      );
+    });
+
+    it('skips the verification email when no user is returned', async () => {
+      authService.signUp.mockResolvedValue(null);
+
+      await controller.signup({ email: 'a@b.co', password: 'x' });
+
+      expect(mailService.sendVerificationEmail).not.toHaveBeenCalled();
+    });
+
+    it('still returns 201 and logs when the verification email fails', async () => {
+      authService.signUp.mockResolvedValue({ userId: 'u1', email: 'a@b.co' });
+      mailService.sendVerificationEmail.mockRejectedValue(
+        new Error('smtp down'),
+      );
+      const logSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      const promise = controller.signup({ email: 'a@b.co', password: 'x' });
+      await jest.runAllTimersAsync();
+
+      await expect(promise).resolves.toEqual({
+        code: 201,
+        message: 'User created successfully, please verify your email address.',
+      });
+      expect(mailService.sendVerificationEmail).toHaveBeenCalledTimes(4);
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining('u1'),
+        expect.any(String),
+      );
+    });
+
+    it('retries the verification email after a transient failure', async () => {
+      authService.signUp.mockResolvedValue({ userId: 'u1', email: 'a@b.co' });
+      mailService.sendVerificationEmail
+        .mockRejectedValueOnce(new Error('smtp hiccup'))
+        .mockResolvedValueOnce(undefined);
+      const errorSpy = jest.spyOn(Logger.prototype, 'error');
+
+      const promise = controller.signup({ email: 'a@b.co', password: 'x' });
+      await jest.runAllTimersAsync();
+
+      await expect(promise).resolves.toMatchObject({ code: 201 });
+      expect(mailService.sendVerificationEmail).toHaveBeenCalledTimes(2);
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
     it('propagates service errors', async () => {
       authService.signUp.mockRejectedValue(new Error('dup'));
 
       await expect(
         controller.signup({ email: 'a@b.co', password: 'x' }),
       ).rejects.toThrow('dup');
+      expect(mailService.sendVerificationEmail).not.toHaveBeenCalled();
     });
   });
 
@@ -269,6 +351,95 @@ describe('AuthController', () => {
         controller.refreshTokens(req({ user: { userId: 'u1' } })),
       ).rejects.toBeInstanceOf(UnauthorizedException);
       expect(authService.generateTokens).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('verifyEmail', () => {
+    it('returns 200 when the token is valid', async () => {
+      authService.verifyEmail.mockResolvedValue(true);
+
+      await expect(controller.verifyEmail('tok')).resolves.toEqual({
+        code: 200,
+        message: 'Email verified successfully',
+      });
+      expect(authService.verifyEmail).toHaveBeenCalledWith('tok');
+    });
+
+    it('throws BadRequestException when the token is invalid', async () => {
+      authService.verifyEmail.mockResolvedValue(false);
+
+      await expect(controller.verifyEmail('tok')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+  });
+
+  describe('resendVerificationEmail', () => {
+    const generic = {
+      code: 200,
+      message:
+        'If the email is registered and not yet verified, a verification email has been sent.',
+    };
+
+    it('sends a new verification email to an unverified user', async () => {
+      authService.validateUser.mockResolvedValue({
+        userId: 'u1',
+        email: 'a@b.co',
+        isEmailVerified: false,
+      });
+
+      await expect(
+        controller.resendVerificationEmail({ email: 'a@b.co' }),
+      ).resolves.toEqual(generic);
+      expect(authService.validateUser).toHaveBeenCalledWith({
+        email: 'a@b.co',
+      });
+      expect(mailService.sendVerificationEmail).toHaveBeenCalledWith(
+        'a@b.co',
+        'u1',
+      );
+    });
+
+    it('does not send for an already verified user', async () => {
+      authService.validateUser.mockResolvedValue({
+        userId: 'u1',
+        email: 'a@b.co',
+        isEmailVerified: true,
+      });
+
+      await expect(
+        controller.resendVerificationEmail({ email: 'a@b.co' }),
+      ).resolves.toEqual(generic);
+      expect(mailService.sendVerificationEmail).not.toHaveBeenCalled();
+    });
+
+    it('does not reveal unknown emails', async () => {
+      authService.validateUser.mockResolvedValue(null);
+
+      await expect(
+        controller.resendVerificationEmail({ email: 'x@y.zz' }),
+      ).resolves.toEqual(generic);
+      expect(mailService.sendVerificationEmail).not.toHaveBeenCalled();
+    });
+
+    it('still responds generically and logs when mailing fails', async () => {
+      authService.validateUser.mockResolvedValue({
+        userId: 'u1',
+        email: 'a@b.co',
+      });
+      mailService.sendVerificationEmail.mockRejectedValue(
+        new Error('smtp down'),
+      );
+      const logSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      const promise = controller.resendVerificationEmail({ email: 'a@b.co' });
+      await jest.runAllTimersAsync();
+
+      await expect(promise).resolves.toEqual(generic);
+      expect(mailService.sendVerificationEmail).toHaveBeenCalledTimes(4);
+      expect(logSpy).toHaveBeenCalled();
     });
   });
 });

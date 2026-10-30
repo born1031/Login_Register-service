@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { SignUpDto } from './signup.dto';
+import { ResendVerificationDto } from './resend-verification.dto';
 import { CreateUserDto } from '../../user/dto';
 
 const check = (cls: new () => object, v: object) =>
@@ -48,6 +49,21 @@ describe('CreateUserDto', () => {
   it('rejects a weak password when provided', async () => {
     expect(
       await check(CreateUserDto, { email: 'a@b.co', password: 'weak' }),
+    ).not.toHaveLength(0);
+  });
+});
+
+describe('ResendVerificationDto', () => {
+  it('accepts a valid email', async () => {
+    expect(
+      await check(ResendVerificationDto, { email: 'a@b.co' }),
+    ).toHaveLength(0);
+  });
+
+  it('rejects missing or invalid email', async () => {
+    expect(await check(ResendVerificationDto, {})).not.toHaveLength(0);
+    expect(
+      await check(ResendVerificationDto, { email: 'nope' }),
     ).not.toHaveLength(0);
   });
 });

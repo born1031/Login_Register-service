@@ -108,6 +108,7 @@ describe('LineStrategy', () => {
       expect(userService.create).toHaveBeenCalledWith({
         email: 'jane@x.dev',
         name: 'Jane Doe',
+        isEmailVerified: true,
         thirdPartyRawData: [
           {
             name: 'line',

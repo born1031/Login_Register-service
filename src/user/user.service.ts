@@ -18,7 +18,9 @@ export class UserService {
   /**
    * Create a new user
    */
-  async create(createUserDto: CreateUserDto): Promise<User> {
+  async create(
+    createUserDto: CreateUserDto & Pick<User, 'isEmailVerified'>,
+  ): Promise<User> {
     try {
       const createdUser = new this.userModel(createUserDto);
 

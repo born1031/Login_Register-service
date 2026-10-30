@@ -34,6 +34,8 @@ export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
     try {
       const providerUserId = profile.id;
       let email = profile.emails?.[0]?.value;
+      // The non-production placeholder below is not a real, verified address.
+      const isEmailVerified = !!email;
 
       if (!email) {
         if (isProduction(this.configService)) {
@@ -41,7 +43,9 @@ export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
           return;
         }
 
-        email = `${providerUserId}@mail.com`;
+        console.warn(`Facebook not provide email for test environment`);
+
+        email = `test-${providerUserId}@mail.com`;
       }
 
       const [existingUser] = await this.userService.find(
@@ -59,6 +63,7 @@ export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
       const newUser = await this.userService.create({
         email,
         name: profile.displayName,
+        isEmailVerified,
         thirdPartyRawData: [
           {
             name: 'facebook',

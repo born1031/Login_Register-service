@@ -69,6 +69,7 @@ describe('FacebookStrategy', () => {
     expect(userService.create).toHaveBeenCalledWith({
       email: 'jane@x.dev',
       name: 'Jane Doe',
+      isEmailVerified: true,
       thirdPartyRawData: [
         {
           name: 'facebook',
@@ -87,7 +88,10 @@ describe('FacebookStrategy', () => {
     await strategy.validate('at', 'rt', profile({ emails: undefined }), done);
 
     expect(userService.create).toHaveBeenCalledWith(
-      expect.objectContaining({ email: 'fb-123@mail.com' }),
+      expect.objectContaining({
+        email: 'fb-123@mail.com',
+        isEmailVerified: false,
+      }),
     );
   });
 

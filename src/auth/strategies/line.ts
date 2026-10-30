@@ -110,6 +110,7 @@ export class LineStrategy extends PassportStrategy(Strategy, 'line', true) {
     return await this.userService.create({
       email,
       name: profile.displayName,
+      isEmailVerified: true,
       thirdPartyRawData: [
         {
           name: 'line',

@@ -117,4 +117,18 @@ export class AuthService {
       this.redisService.delete(`refresh_token:${subId}`),
     ]);
   }
+
+  async verifyEmail(token: string): Promise<boolean> {
+    const decodedString = Buffer.from(token, 'base64url').toString('utf8');
+    const userId = decodedString.split(':')[0];
+    if (token === (await this.redisService.get(`email-verify:${userId}`))) {
+      // Only consume the token once the user is actually marked verified.
+      await this.userService.update(userId, { isEmailVerified: true });
+      await this.redisService.delete(`email-verify:${userId}`);
+
+      return true;
+    }
+
+    return false;
+  }
 }

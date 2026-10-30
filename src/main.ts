@@ -19,7 +19,7 @@ async function bootstrap() {
 
   // CORS configuration
   app.enableCors({
-    origin: configService.get<string>('app.corsOrigin', '*'),
+    origin: configService.get<string>('app.domain', '*'),
     credentials: true,
   });
 

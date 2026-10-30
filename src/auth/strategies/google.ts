@@ -61,6 +61,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     const newUser = await this.userService.create({
       email,
       name: profile.displayName,
+      isEmailVerified: true,
       thirdPartyRawData: [
         {
           name: 'google',

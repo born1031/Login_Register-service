@@ -89,7 +89,7 @@ describe('FacebookStrategy', () => {
 
     expect(userService.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        email: 'fb-123@mail.com',
+        email: 'test-fb-123@mail.com',
         isEmailVerified: false,
       }),
     );

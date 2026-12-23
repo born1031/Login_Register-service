@@ -146,12 +146,22 @@ describe('AuthService', () => {
 
     it('with password: returns null when the user does not exist', async () => {
       userService.find.mockResolvedValue([]);
-      cryptoService.verifyPassword.mockResolvedValue(false);
 
       await expect(
         service.validateUser({ email: 'x@y.zz', password: 'pw' }),
       ).resolves.toBeNull();
-      expect(cryptoService.verifyPassword).toHaveBeenCalledWith('', 'pw');
+      expect(cryptoService.verifyPassword).not.toHaveBeenCalled();
+    });
+
+    it('with password: returns null when the user has no password set', async () => {
+      userService.find.mockResolvedValue([
+        { userId: 'u2', email: 'a@b.co' } as User,
+      ]);
+
+      await expect(
+        service.validateUser({ email: 'a@b.co', password: 'pw' }),
+      ).resolves.toBeNull();
+      expect(cryptoService.verifyPassword).not.toHaveBeenCalled();
     });
   });
 

@@ -1,9 +1,56 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import {
+  appConfig,
+  mongodbConfig,
+  redisConfig,
+  argon2Config,
+  jwtConfig,
+  googleConfig,
+  lineConfig,
+  facebookConfig,
+  mailConfig,
+} from './configs';
+import { MongooseModule } from '@nestjs/mongoose';
+import { Message, MessageSchema } from './infra/mongoose';
+import { RedisModule } from './infra/redis/redis.module';
+import { UserModule } from './user/user.module';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
-  imports: [],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [
+        appConfig,
+        mongodbConfig,
+        redisConfig,
+        argon2Config,
+        jwtConfig,
+        googleConfig,
+        lineConfig,
+        facebookConfig,
+        mailConfig,
+      ],
+    }),
+    MongooseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const uri = configService.get<string>('mongoDB.uri');
+        const database = configService.get<string>('mongoDB.database');
+
+        return {
+          uri: `mongodb://${uri}/${database}`,
+        };
+      },
+    }),
+    MongooseModule.forFeature([{ name: Message.name, schema: MessageSchema }]),
+    RedisModule,
+    UserModule,
+    AuthModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

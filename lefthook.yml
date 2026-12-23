@@ -1,0 +1,31 @@
+# Local CI: git hooks managed by lefthook (https://lefthook.dev).
+# Hooks are installed automatically by `npm install`; run `npx lefthook install` to reinstall.
+# Skip once with `LEFTHOOK=0 git commit ...` or `git commit --no-verify`.
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: lint
+      glob: '*.ts'
+      run: npx eslint --fix --max-warnings=0 {staged_files}
+      stage_fixed: true
+
+    - name: typecheck
+      glob: '*.ts'
+      run: npx tsc --noEmit -p tsconfig.json
+
+    - name: unit-test
+      glob: '*.ts'
+      run: npx jest --bail --findRelatedTests --passWithNoTests {staged_files}
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: lint
+      run: npx eslint "{src,apps,libs,test}/**/*.ts" --max-warnings=0
+
+    - name: unit-test
+      run: npx jest --ci
+
+    - name: build
+      run: npx nest build

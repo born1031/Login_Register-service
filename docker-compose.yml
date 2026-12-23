@@ -1,0 +1,51 @@
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      # .env points at localhost for running on the host; inside the
+      # compose network the services are reached by name instead.
+      MONGO_DB_URI: mongo:27017
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      # Drives the OAuth state cookie's `secure` flag, which would break
+      # OAuth over plain http if left at the image's default of production.
+      NODE_ENV: ${APP_ENV:-development}
+    ports:
+      - '${APP_PORT:-3000}:${APP_PORT:-3000}'
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    ports:
+      - '${MONGO_DB_PORT:-27017}:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+  redis-data:

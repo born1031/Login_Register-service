@@ -1,4 +1,5 @@
 import { Prop, Schema } from '@nestjs/mongoose';
+import { ApiHideProperty } from '@nestjs/swagger';
 import { ThirdPartyRawData } from './third-party-raw-data.entity';
 
 @Schema({ timestamps: true, collection: 'users' })
@@ -19,6 +20,8 @@ export class User {
   @Prop({ default: false })
   isEmailVerified?: boolean;
 
+  // Argon2 hash, never documented in Swagger
+  @ApiHideProperty()
   @Prop()
   password?: string;
 

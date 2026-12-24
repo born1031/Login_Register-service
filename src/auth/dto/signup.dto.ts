@@ -1,4 +1,4 @@
-import { OmitType } from '@nestjs/mapped-types';
+import { OmitType } from '@nestjs/swagger';
 import { CreateUserDto } from '../../user/dto';
 import { IsRequiredPassword } from '../../common/validators/password.decorator';
 

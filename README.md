@@ -50,6 +50,20 @@
 | PATCH | `/user` | 更新自己的資料 |
 | DELETE | `/user` | 刪除自己的帳號 |
 
+### Swagger API 文件（僅 DEV / STG）
+
+預設關閉。需同時符合以下兩個條件才會啟用，否則不掛載，路徑回傳 404：
+
+1. `SWAGGER_ENABLED=true`（未設定或其他值皆視為關閉）
+2. `APP_ENV` 為 `development`、`dev`、`staging` 或 `stg`（`production`、`test` 等即使開啟開關也不會啟用）
+
+| 路徑 | 說明 |
+| --- | --- |
+| `/api/docs` | Swagger UI |
+| `/api/docs-json` | OpenAPI JSON |
+
+需要登入的 API 請先按右上角 **Authorize** 填入 Access Token（`/auth/token/refresh` 則填 Refresh Token）。DTO 的 JSDoc 註解（說明與 `@example`）會由 `nest-cli.json` 中的 `@nestjs/swagger` 外掛在編譯時自動轉成文件，新增 DTO 時請沿用 `*.dto.ts` 命名。
+
 ## 快速開始
 
 ### 環境需求
@@ -69,6 +83,7 @@ cp .env.example .env
 | 變數 | 說明 |
 | --- | --- |
 | `APP_ENV`、`APP_PORT`、`APP_DOMAIN`、`APP_NAME` | 執行環境、埠號（預設 3000）、CORS 允許的來源（production 不可為 `*`）、服務名稱 |
+| `SWAGGER_ENABLED` | 設為 `true` 才啟用 Swagger 文件（預設關閉，且僅 DEV / STG 有效） |
 | `MONGO_DB_URI`、`MONGO_DB_NAME`、`MONGO_DB_PORT` | MongoDB 位址（如 `localhost:27017`，不含 `mongodb://`）與資料庫名稱 |
 | `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` | Redis 連線設定 |
 | `JWT_ACCESS_SECRET`、`JWT_ACCESS_EXPIRES_IN` | Access Token 密鑰與有效期限 |

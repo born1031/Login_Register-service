@@ -5,11 +5,15 @@ export type AppConfig = {
   port: number;
   env: string;
   domain: string;
+  swaggerEnabled: boolean;
 };
 
 export const appConfig = registerAs('app', (): AppConfig => {
   const env = process.env.APP_ENV?.trim() || 'development';
   const domain = process.env.APP_DOMAIN?.trim() || '*';
+  // Swagger is off unless SWAGGER_ENABLED=true (and only served in DEV / STG).
+  const swaggerEnabled =
+    process.env.SWAGGER_ENABLED?.trim().toLowerCase() === 'true';
   const port = process.env.APP_PORT
     ? Number.parseInt(process.env.APP_PORT.trim(), 10)
     : 3000;
@@ -29,5 +33,6 @@ export const appConfig = registerAs('app', (): AppConfig => {
     port,
     env,
     domain: domain,
+    swaggerEnabled,
   };
 });

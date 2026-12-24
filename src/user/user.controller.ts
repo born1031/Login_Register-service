@@ -15,15 +15,36 @@ import {
 import type { Request as ExpressRequest } from 'express';
 import { JwtGuard } from '../common/guards';
 import { UserService } from './user.service';
-import { FindUserDto, UpdateUserDto } from './dto';
+import { FindUserQueryDto, UpdateUserDto } from './dto';
+import {
+  ApiBearerAuth,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { BEARER_AUTH } from '../common/swagger';
 import { User } from './entities';
-import { PaginationDto } from '../common/dto';
+import {
+  MessageResponseDto,
+  UserListResponseDto,
+  UserResponseDto,
+} from '../common/dto';
 
+@ApiTags('user')
+@ApiBearerAuth(BEARER_AUTH)
+@ApiUnauthorizedResponse()
 @Controller('user')
 @UseGuards(JwtGuard)
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
+  @ApiOperation({ summary: 'List users' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 50 })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiOkResponse({ type: UserListResponseDto })
   @Get('all')
   async findAll(
     @Query('limit') limit: number = 50,
@@ -43,6 +64,9 @@ export class UserController {
     };
   }
 
+  @ApiOperation({ summary: 'Get a user by userId' })
+  @ApiOkResponse({ type: UserResponseDto })
+  @ApiNotFoundResponse()
   @Get(':id')
   async findOneByUserId(
     @Param('id') id: string,
@@ -62,9 +86,12 @@ export class UserController {
     };
   }
 
+  @ApiOperation({ summary: 'Search users' })
+  @ApiOkResponse({ type: UserListResponseDto })
+  @ApiNotFoundResponse()
   @Post('')
   async findUser(
-    @Body() userInfo: FindUserDto & PaginationDto,
+    @Body() userInfo: FindUserQueryDto,
   ): Promise<{ code: number; message: string; data?: User[] }> {
     const { limit, page, ...rest } = userInfo;
     const tempLimit = !limit ? 50 : limit;
@@ -87,6 +114,8 @@ export class UserController {
     };
   }
 
+  @ApiOperation({ summary: 'Update the current user' })
+  @ApiOkResponse({ type: UserResponseDto })
   @Patch()
   async update(
     @Body() updateUserDto: UpdateUserDto,
@@ -107,6 +136,8 @@ export class UserController {
     };
   }
 
+  @ApiOperation({ summary: 'Delete the current user' })
+  @ApiOkResponse({ type: MessageResponseDto })
   @Delete()
   async delete(
     @Request() req: ExpressRequest,

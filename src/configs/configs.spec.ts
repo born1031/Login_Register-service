@@ -15,7 +15,13 @@ afterAll(() => {
 
 describe('appConfig', () => {
   beforeEach(() => {
-    for (const k of ['APP_ENV', 'APP_PORT', 'APP_NAME', 'APP_DOMAIN']) {
+    for (const k of [
+      'APP_ENV',
+      'APP_PORT',
+      'APP_NAME',
+      'APP_DOMAIN',
+      'SWAGGER_ENABLED',
+    ]) {
       delete process.env[k];
     }
   });
@@ -26,6 +32,7 @@ describe('appConfig', () => {
       port: 3000,
       env: 'development',
       domain: '*',
+      swaggerEnabled: false,
     });
   });
 
@@ -34,14 +41,25 @@ describe('appConfig', () => {
     process.env.APP_PORT = ' 8080 ';
     process.env.APP_NAME = ' My App ';
     process.env.APP_DOMAIN = ' https://x.dev ';
+    process.env.SWAGGER_ENABLED = ' TRUE ';
 
     expect(appConfig()).toEqual({
       name: 'My App',
       port: 8080,
       env: 'staging',
       domain: 'https://x.dev',
+      swaggerEnabled: true,
     });
   });
+
+  it.each(['false', '1', 'yes', ''])(
+    'keeps Swagger off for SWAGGER_ENABLED=%p',
+    (value) => {
+      process.env.SWAGGER_ENABLED = value;
+
+      expect(appConfig().swaggerEnabled).toBe(false);
+    },
+  );
 
   it.each(['abc', '0', '-1'])('rejects invalid APP_PORT %p', (port) => {
     process.env.APP_PORT = port;

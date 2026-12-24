@@ -12,7 +12,10 @@ describe('AuthService', () => {
   let jwtService: { signAsync: jest.Mock };
   let redisService: Record<'set' | 'get' | 'delete' | 'exists', jest.Mock>;
   let cryptoService: Record<'hashPassword' | 'verifyPassword', jest.Mock>;
-  let userService: Record<'find' | 'create' | 'update', jest.Mock>;
+  let userService: Record<
+    'find' | 'findOneWithPassword' | 'create' | 'update',
+    jest.Mock
+  >;
 
   const jwtConfig = {
     accessSecret: 'access-secret',
@@ -39,7 +42,12 @@ describe('AuthService', () => {
       hashPassword: jest.fn().mockResolvedValue('hashed'),
       verifyPassword: jest.fn(),
     };
-    userService = { find: jest.fn(), create: jest.fn(), update: jest.fn() };
+    userService = {
+      find: jest.fn(),
+      findOneWithPassword: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -124,19 +132,26 @@ describe('AuthService', () => {
       ).resolves.toBeNull();
     });
 
-    it('with password: finds without the password and verifies the hash', async () => {
-      userService.find.mockResolvedValue([user]);
+    it('with password: verifies the hash and returns the user without it', async () => {
+      userService.findOneWithPassword.mockResolvedValue(user);
       cryptoService.verifyPassword.mockResolvedValue(true);
 
-      await expect(
-        service.validateUser({ email: 'a@b.co', password: 'pw' }),
-      ).resolves.toBe(user);
-      expect(userService.find).toHaveBeenCalledWith({ email: 'a@b.co' }, 1, 0);
+      const result = await service.validateUser({
+        email: 'a@b.co',
+        password: 'pw',
+      });
+
+      expect(userService.findOneWithPassword).toHaveBeenCalledWith({
+        email: 'a@b.co',
+      });
+      expect(userService.find).not.toHaveBeenCalled();
       expect(cryptoService.verifyPassword).toHaveBeenCalledWith('hash', 'pw');
+      expect(result).toEqual({ userId: 'u1', email: 'a@b.co' });
+      expect(result).not.toHaveProperty('password');
     });
 
     it('with password: returns null when the password is wrong', async () => {
-      userService.find.mockResolvedValue([user]);
+      userService.findOneWithPassword.mockResolvedValue(user);
       cryptoService.verifyPassword.mockResolvedValue(false);
 
       await expect(
@@ -145,7 +160,7 @@ describe('AuthService', () => {
     });
 
     it('with password: returns null when the user does not exist', async () => {
-      userService.find.mockResolvedValue([]);
+      userService.findOneWithPassword.mockResolvedValue(null);
 
       await expect(
         service.validateUser({ email: 'x@y.zz', password: 'pw' }),
@@ -154,9 +169,10 @@ describe('AuthService', () => {
     });
 
     it('with password: returns null when the user has no password set', async () => {
-      userService.find.mockResolvedValue([
-        { userId: 'u2', email: 'a@b.co' } as User,
-      ]);
+      userService.findOneWithPassword.mockResolvedValue({
+        userId: 'u2',
+        email: 'a@b.co',
+      });
 
       await expect(
         service.validateUser({ email: 'a@b.co', password: 'pw' }),

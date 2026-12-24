@@ -81,24 +81,21 @@ export class AuthService {
         .then((users) => users[0] ?? null);
     }
 
-    const user = await this.userService
-      .find(rest, 1, 0)
-      .then((users) => users[0] ?? null);
+    // The hash is only in this lookup; find() responses never include it.
+    const user = await this.userService.findOneWithPassword(rest);
 
     if (!user || !user.password) {
       return null;
     }
 
+    const { password: hash, ...safeUser } = user;
     const isPasswordValid = await this.cryptoService.verifyPassword(
-      user?.password ?? '',
+      hash,
       password,
     );
 
-    if (isPasswordValid) {
-      return user;
-    }
-
-    return null;
+    // Return the user without the hash so it does not travel further (req.user).
+    return isPasswordValid ? safeUser : null;
   }
 
   async signUp(userInfo: SignUpDto): Promise<User> {

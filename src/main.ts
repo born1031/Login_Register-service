@@ -4,6 +4,7 @@ import { AppModule } from './app.module';
 import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { GlobalExceptionFilter } from './common/exception_filters';
 import cookieParser from 'cookie-parser';
+import { setupSwagger } from './common/swagger';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -36,6 +37,9 @@ async function bootstrap() {
   app.use(cookieParser());
 
   // TODO: add rate limit for all API requests.
+
+  // Swagger UI at /api/docs, only with SWAGGER_ENABLED=true in DEV / STG
+  setupSwagger(app, configService);
 
   await app.listen(configService.get<number>('app.port', 3000));
 

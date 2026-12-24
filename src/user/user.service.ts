@@ -59,29 +59,27 @@ export class UserService {
       skip = 0;
     }
 
-    const { thirdPartyRawData, ...otherInfo } = userInfo;
-    const query: Record<string, unknown> = this.omitUndefined(otherInfo);
-
-    if (thirdPartyRawData) {
-      const elemQuery = this.omitUndefined({
-        ...thirdPartyRawData,
-        name: thirdPartyRawData.name?.trim().toLowerCase(),
-        providerUserId: thirdPartyRawData.providerUserId?.trim(),
-      });
-
-      if (Object.keys(elemQuery).length > 0) {
-        query.thirdPartyRawData = { $elemMatch: elemQuery };
-      }
-    }
-
     const users = await this.userModel
-      .find(query)
+      .find(this.buildFindQuery(userInfo))
       .limit(limit)
       .skip(skip)
       .exec()
       .then((users) => users.map((user) => user.toJSON()));
 
     return users.length > 0 ? users : [];
+  }
+
+  /**
+   * Find one user including the password hash, for credential checks only.
+   * toObject() skips the toJSON transform that strips the password, so never
+   * return the result in an API response.
+   */
+  async findOneWithPassword(userInfo: FindUserDto): Promise<User | null> {
+    const user = await this.userModel
+      .findOne(this.buildFindQuery(userInfo))
+      .exec();
+
+    return user ? user.toObject() : null;
   }
 
   /**
@@ -130,6 +128,25 @@ export class UserService {
     }
 
     return deletedUser;
+  }
+
+  private buildFindQuery(userInfo: FindUserDto): Record<string, unknown> {
+    const { thirdPartyRawData, ...otherInfo } = userInfo;
+    const query: Record<string, unknown> = this.omitUndefined(otherInfo);
+
+    if (thirdPartyRawData) {
+      const elemQuery = this.omitUndefined({
+        ...thirdPartyRawData,
+        name: thirdPartyRawData.name?.trim().toLowerCase(),
+        providerUserId: thirdPartyRawData.providerUserId?.trim(),
+      });
+
+      if (Object.keys(elemQuery).length > 0) {
+        query.thirdPartyRawData = { $elemMatch: elemQuery };
+      }
+    }
+
+    return query;
   }
 
   private omitUndefined(obj: object): Record<string, unknown> {

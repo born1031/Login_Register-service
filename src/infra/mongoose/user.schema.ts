@@ -17,6 +17,9 @@ UserSchema.set('toJSON', {
       updatedAt?: unknown;
     },
   ) => {
+    // Never serialize the password hash into API responses. Login reads it
+    // through UserService.findOneWithPassword, which skips this transform.
+    delete ret.password;
     delete ret._id;
     delete ret.createdAt;
     delete ret.updatedAt;

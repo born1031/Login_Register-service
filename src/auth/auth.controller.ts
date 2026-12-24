@@ -27,15 +27,33 @@ import { ResponseJWT } from '../common/interfaces';
 import { User } from '../user/entities';
 import { JwtGuard } from '../common/guards';
 import { MailService } from '../mail/mail/mail.service';
-import { ResendVerificationDto } from './dto';
+import { LoginDto, ResendVerificationDto } from './dto';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { BEARER_AUTH } from '../common/swagger';
+import { MessageResponseDto, TokenResponseDto } from '../common/dto';
 
 const OAUTH_PROVIDERS = ['google', 'facebook', 'line'];
+
+const ApiOAuthProvider = () =>
+  ApiParam({ name: 'provider', enum: OAUTH_PROVIDERS });
 
 type PassportInfo = { message?: string } | string | undefined;
 
 const toError = (err: unknown): Error =>
   err instanceof Error ? err : new Error(JSON.stringify(err));
 
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
@@ -104,6 +122,9 @@ export class AuthController {
   }
 
   // Sign up by email and password
+  @ApiOperation({ summary: 'Sign up with email and password' })
+  @ApiCreatedResponse({ type: MessageResponseDto })
+  @ApiBadRequestResponse({ description: 'Validation failed' })
   @Post('signup')
   async signup(
     @Body() signUpDto: SignUpDto,
@@ -137,6 +158,10 @@ export class AuthController {
   }
 
   // Login by email and password
+  @ApiOperation({ summary: 'Login with email and password' })
+  @ApiBody({ type: LoginDto })
+  @ApiOkResponse({ type: TokenResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Invalid email or password' })
   @Post('local/login')
   @UseGuards(AuthGuard('local'))
   async localLogin(
@@ -152,6 +177,13 @@ export class AuthController {
   }
 
   // Start OAuth login, redirects the browser to the provider (Google, Facebook, Line, etc.)
+  @ApiOperation({
+    summary: 'Start OAuth login',
+    description:
+      'Redirects the browser to the provider. Open it in a browser tab; "Try it out" cannot follow the redirect.',
+  })
+  @ApiOAuthProvider()
+  @ApiFoundResponse({ description: 'Redirect to the OAuth provider' })
   @Get(':provider/login')
   async oauthLogin(
     @Param('provider') provider: string,
@@ -164,6 +196,13 @@ export class AuthController {
   }
 
   // OAuth redirect URI, the provider redirects the browser back here with ?code=&state=
+  @ApiOperation({
+    summary: 'OAuth callback',
+    description: 'The provider redirects here with ?code=&state=.',
+  })
+  @ApiOAuthProvider()
+  @ApiOkResponse({ type: TokenResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Authentication failed' })
   @Get(':provider/callback')
   async oauthCallback(
     @Param('provider') provider: string,
@@ -182,6 +221,10 @@ export class AuthController {
     };
   }
 
+  @ApiOperation({ summary: 'Logout and revoke the tokens' })
+  @ApiBearerAuth(BEARER_AUTH)
+  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiUnauthorizedResponse()
   @Post('logout')
   @UseGuards(JwtGuard)
   async logout(
@@ -201,6 +244,14 @@ export class AuthController {
     };
   }
 
+  @ApiOperation({
+    summary: 'Refresh tokens',
+    description:
+      'Send the refresh token (not the access token) as the Bearer token.',
+  })
+  @ApiBearerAuth(BEARER_AUTH)
+  @ApiOkResponse({ type: TokenResponseDto })
+  @ApiUnauthorizedResponse()
   @Post('/token/refresh')
   @UseGuards(JwtGuard)
   async refreshTokens(
@@ -230,6 +281,9 @@ export class AuthController {
     };
   }
 
+  @ApiOperation({ summary: 'Verify email address' })
+  @ApiOkResponse({ type: MessageResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid or expired token' })
   @Get('verify-email/:token')
   async verifyEmail(
     @Param('token') token: string,
@@ -248,6 +302,8 @@ export class AuthController {
 
   // Always responds the same way so the endpoint cannot be used to probe
   // which emails are registered or verified.
+  @ApiOperation({ summary: 'Resend the verification email' })
+  @ApiOkResponse({ type: MessageResponseDto })
   @Post('verify-email/resend')
   @HttpCode(200)
   async resendVerificationEmail(

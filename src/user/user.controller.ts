@@ -15,10 +15,9 @@ import {
 import type { Request as ExpressRequest } from 'express';
 import { JwtGuard } from '../common/guards';
 import { UserService } from './user.service';
-import { FindUserDto, FindUserQueryDto, UpdateUserDto } from './dto';
+import { FindUserQueryDto, UpdateUserDto } from './dto';
 import {
   ApiBearerAuth,
-  ApiBody,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -30,7 +29,6 @@ import { BEARER_AUTH } from '../common/swagger';
 import { User } from './entities';
 import {
   MessageResponseDto,
-  PaginationDto,
   UserListResponseDto,
   UserResponseDto,
 } from '../common/dto';
@@ -89,12 +87,11 @@ export class UserController {
   }
 
   @ApiOperation({ summary: 'Search users' })
-  @ApiBody({ type: FindUserQueryDto })
   @ApiOkResponse({ type: UserListResponseDto })
   @ApiNotFoundResponse()
   @Post('')
   async findUser(
-    @Body() userInfo: FindUserDto & PaginationDto,
+    @Body() userInfo: FindUserQueryDto,
   ): Promise<{ code: number; message: string; data?: User[] }> {
     const { limit, page, ...rest } = userInfo;
     const tempLimit = !limit ? 50 : limit;

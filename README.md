@@ -102,6 +102,8 @@ docker compose up -d --build
 
 會同時啟動 app、MongoDB、Redis。容器內會自動改用服務名稱連線，不需修改 `.env` 的 `localhost`。
 
+本機的 `.env` 會以唯讀方式掛載到容器的 `/usr/src/app/.env`，由應用程式啟動時讀取。修改後執行 `docker compose restart app` 即可生效；若改的是 `APP_ENV` 或各服務的埠號，則需執行 `docker compose up -d`。
+
 | 服務 | 本機位址 |
 | --- | --- |
 | API | `http://localhost:${APP_PORT:-3000}` |

@@ -29,6 +29,7 @@ describe('UserService', () => {
   let service: UserService;
   let userModel: jest.Mock & {
     find: jest.Mock;
+    findOne: jest.Mock;
     findOneAndUpdate: jest.Mock;
     findOneAndDelete: jest.Mock;
   };
@@ -36,6 +37,7 @@ describe('UserService', () => {
   beforeEach(async () => {
     userModel = Object.assign(jest.fn(), {
       find: jest.fn(),
+      findOne: jest.fn(),
       findOneAndUpdate: jest.fn(),
       findOneAndDelete: jest.fn(),
     });
@@ -212,6 +214,37 @@ describe('UserService', () => {
 
       expect(q.limit).toHaveBeenCalledWith(50);
       expect(q.skip).toHaveBeenCalledWith(0);
+    });
+  });
+
+  describe('findOneWithPassword', () => {
+    it('returns the plain object, password included, via toObject', async () => {
+      const user = { userId: 'u1', email: 'a@b.co', password: 'hash' };
+      const toJSON = jest.fn();
+      userModel.findOne.mockReturnValue(
+        query({ toObject: () => user, toJSON }),
+      );
+
+      await expect(
+        service.findOneWithPassword({ email: 'a@b.co' }),
+      ).resolves.toEqual(user);
+      expect(userModel.findOne).toHaveBeenCalledWith({ email: 'a@b.co' });
+      expect(toJSON).not.toHaveBeenCalled();
+    });
+
+    it('builds the same third-party query as find', async () => {
+      userModel.findOne.mockReturnValue(query(null));
+
+      await expect(
+        service.findOneWithPassword({
+          thirdPartyRawData: { name: ' Google ', providerUserId: ' 1 ' },
+        }),
+      ).resolves.toBeNull();
+      expect(userModel.findOne).toHaveBeenCalledWith({
+        thirdPartyRawData: {
+          $elemMatch: { name: 'google', providerUserId: '1' },
+        },
+      });
     });
   });
 
